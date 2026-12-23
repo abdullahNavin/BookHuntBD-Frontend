@@ -1,27 +1,30 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { Suspense, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { signUp, signIn } from "@/lib/auth";
 import { toast } from "sonner";
 import { BookOpen, Loader2 } from "lucide-react";
+import { safeReturnTo } from "@/lib/return-to";
 
 const registerSchema = z.object({
-  name: z.string().min(2, "Name must be at least 2 characters"),
-  email: z.string().email("Invalid email address"),
+  name: z.string().trim().min(2, "Name must be at least 2 characters"),
+  email: z.string().trim().email("Invalid email address"),
   password: z.string().min(8, "Password must be at least 8 characters"),
 });
 
 type RegisterFormValues = z.infer<typeof registerSchema>;
 
-export default function RegisterPage() {
+function RegisterPageContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const returnTo = safeReturnTo(searchParams.get("returnTo"));
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
-  const googlePendingRef = useRef(false);
+  const authPendingRef = useRef(false);
 
   const form = useForm<RegisterFormValues>({
     resolver: zodResolver(registerSchema),
@@ -29,32 +32,40 @@ export default function RegisterPage() {
   });
 
   const onSubmit = async (data: RegisterFormValues) => {
-    await signUp.email({
-      name: data.name,
-      email: data.email,
-      password: data.password,
-      fetchOptions: {
-        onResponse: (ctx) => {
-          if (ctx.response.ok) {
-            router.push("/");
-            router.refresh();
-          }
+    if (authPendingRef.current) return;
+    authPendingRef.current = true;
+    try {
+      await signUp.email({
+        name: data.name,
+        email: data.email,
+        password: data.password,
+        fetchOptions: {
+          onResponse: (ctx) => {
+            if (ctx.response.ok) {
+              router.replace(returnTo);
+              router.refresh();
+            }
+          },
+          onError: (ctx) => {
+            toast.error(ctx.error.message || "Registration failed");
+          },
         },
-        onError: (ctx) => {
-          toast.error(ctx.error.message || "Registration failed");
-        },
-      },
-    });
+      });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "We couldn’t reach the registration service. Try again.");
+    } finally {
+      authPendingRef.current = false;
+    }
   };
 
   const handleGoogleSignIn = async () => {
-    if (googlePendingRef.current) return;
-    googlePendingRef.current = true;
+    if (authPendingRef.current || form.formState.isSubmitting) return;
+    authPendingRef.current = true;
     setIsGoogleLoading(true);
     try {
       await signIn.social({
         provider: "google",
-        callbackURL: window.location.origin,
+        callbackURL: `${window.location.origin}${returnTo}`,
         fetchOptions: {
           onError: (ctx) => {
             toast.error(ctx.error.message || "Google sign-in failed");
@@ -64,7 +75,7 @@ export default function RegisterPage() {
     } catch {
       toast.error("Google sign-in failed");
     } finally {
-      googlePendingRef.current = false;
+      authPendingRef.current = false;
       setIsGoogleLoading(false);
     }
   };
@@ -93,7 +104,7 @@ export default function RegisterPage() {
               id="register-name"
               aria-invalid={form.formState.errors.name ? true : undefined}
               aria-describedby={form.formState.errors.name ? "register-name-error" : undefined}
-              className="w-full px-3 py-2 rounded-lg text-sm border focus:ring-2 focus:ring-opacity-50 transition-shadow outline-none"
+              className="min-h-11 w-full px-3 py-2 rounded-lg text-sm border focus:ring-2 focus:ring-opacity-50 transition-shadow outline-none"
               style={{
                 backgroundColor: "var(--color-bg-muted)",
                 borderColor: form.formState.errors.name ? "var(--color-danger)" : "var(--color-border)",
@@ -116,7 +127,7 @@ export default function RegisterPage() {
               id="register-email"
               aria-invalid={form.formState.errors.email ? true : undefined}
               aria-describedby={form.formState.errors.email ? "register-email-error" : undefined}
-              className="w-full px-3 py-2 rounded-lg text-sm border focus:ring-2 focus:ring-opacity-50 transition-shadow outline-none"
+              className="min-h-11 w-full px-3 py-2 rounded-lg text-sm border focus:ring-2 focus:ring-opacity-50 transition-shadow outline-none"
               style={{
                 backgroundColor: "var(--color-bg-muted)",
                 borderColor: form.formState.errors.email ? "var(--color-danger)" : "var(--color-border)",
@@ -139,7 +150,7 @@ export default function RegisterPage() {
               id="register-password"
               aria-invalid={form.formState.errors.password ? true : undefined}
               aria-describedby={form.formState.errors.password ? "register-password-error" : undefined}
-              className="w-full px-3 py-2 rounded-lg text-sm border focus:ring-2 focus:ring-opacity-50 transition-shadow outline-none"
+              className="min-h-11 w-full px-3 py-2 rounded-lg text-sm border focus:ring-2 focus:ring-opacity-50 transition-shadow outline-none"
               style={{
                 backgroundColor: "var(--color-bg-muted)",
                 borderColor: form.formState.errors.password ? "var(--color-danger)" : "var(--color-border)",
@@ -155,9 +166,9 @@ export default function RegisterPage() {
 
           <button
             type="submit"
-            disabled={form.formState.isSubmitting}
-            className="w-full flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-medium mt-6 transition-opacity hover:opacity-90 disabled:opacity-50"
-            style={{ backgroundColor: "var(--color-primary)", color: "#fff" }}
+            disabled={form.formState.isSubmitting || isGoogleLoading}
+            className="min-h-11 w-full flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-medium mt-6 transition-opacity hover:opacity-90 disabled:opacity-50"
+            style={{ backgroundColor: "var(--color-primary)", color: "var(--color-on-primary)" }}
           >
             {form.formState.isSubmitting && <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" />}
             Sign Up
@@ -178,9 +189,9 @@ export default function RegisterPage() {
         <button
           type="button"
           onClick={handleGoogleSignIn}
-          disabled={isGoogleLoading}
+          disabled={isGoogleLoading || form.formState.isSubmitting}
           aria-busy={isGoogleLoading}
-          className="w-full flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-medium border transition-colors hover:bg-white/5 disabled:opacity-50"
+          className="min-h-11 w-full flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-medium border transition-colors hover:bg-[var(--color-bg-card)]/5 disabled:opacity-50"
           style={{ borderColor: "var(--color-border)", color: "var(--color-text-primary)" }}
         >
           {isGoogleLoading ? (
@@ -193,11 +204,19 @@ export default function RegisterPage() {
 
         <p className="mt-6 text-center text-sm" style={{ color: "var(--color-text-secondary)" }}>
           Already have an account?{" "}
-          <Link href="/auth/login" className="font-medium hover:underline" style={{ color: "var(--color-primary)" }}>
+          <Link href={`/auth/login?returnTo=${encodeURIComponent(returnTo)}`} className="font-medium hover:underline" style={{ color: "var(--color-primary)" }}>
             Log in
           </Link>
         </p>
       </div>
     </div>
+  );
+}
+
+export default function RegisterPage() {
+  return (
+    <Suspense fallback={<div className="min-h-[calc(100vh-140px)]" aria-hidden="true" />}>
+      <RegisterPageContent />
+    </Suspense>
   );
 }

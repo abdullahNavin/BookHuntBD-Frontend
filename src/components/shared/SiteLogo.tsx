@@ -26,18 +26,24 @@ interface SiteLogoProps {
   site?: string | null;
 }
 
+export function getSiteLabel(site?: string | null): string {
+  if (!site) return "Unknown";
+  return SITE_LABELS[site.toLowerCase()] ?? site;
+}
+
 export function SiteLogo({ site }: SiteLogoProps) {
   const normalizedSite = site?.toLowerCase() ?? "unknown";
-  const label = site ? SITE_LABELS[normalizedSite] ?? site : "Unknown";
-  const color = SITE_COLORS[normalizedSite] ?? "var(--color-primary)";
+  const label = getSiteLabel(site);
+  const brandColor = SITE_COLORS[normalizedSite] ?? "var(--color-primary)";
+  const textColor = "var(--color-text-primary)";
 
   return (
     <span
       className="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full"
       style={{
-        backgroundColor: `color-mix(in srgb, ${color} 13%, transparent)`,
-        color,
-        border: `1px solid color-mix(in srgb, ${color} 27%, transparent)`,
+        backgroundColor: `color-mix(in srgb, ${brandColor} 13%, transparent)`,
+        color: textColor,
+        border: `1px solid color-mix(in srgb, ${brandColor} 27%, transparent)`,
       }}
     >
       {label}

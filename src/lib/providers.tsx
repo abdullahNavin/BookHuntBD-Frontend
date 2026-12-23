@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "sonner";
+import { ThemeProvider, useTheme } from "@/components/layout/ThemeProvider";
 
 function makeQueryClient() {
   return new QueryClient({
@@ -20,14 +21,16 @@ export function Providers({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(() => makeQueryClient());
 
   return (
-    <QueryClientProvider client={queryClient}>
-      {children}
-      <Toaster
-        position="top-right"
-        theme="dark"
-        richColors
-        closeButton
-      />
-    </QueryClientProvider>
+    <ThemeProvider>
+      <QueryClientProvider client={queryClient}>
+        {children}
+        <ThemeAwareToaster />
+      </QueryClientProvider>
+    </ThemeProvider>
   );
+}
+
+function ThemeAwareToaster() {
+  const { theme } = useTheme();
+  return <Toaster position="top-right" theme={theme} richColors closeButton />;
 }

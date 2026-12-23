@@ -1,26 +1,29 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { Suspense, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { signIn } from "@/lib/auth";
 import { toast } from "sonner";
 import { BookOpen, Loader2 } from "lucide-react";
+import { safeReturnTo } from "@/lib/return-to";
 
 const loginSchema = z.object({
-  email: z.string().email("Invalid email address"),
+  email: z.string().trim().email("Invalid email address"),
   password: z.string().min(1, "Password is required"),
 });
 
 type LoginFormValues = z.infer<typeof loginSchema>;
 
-export default function LoginPage() {
+function LoginPageContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const returnTo = safeReturnTo(searchParams.get("returnTo"));
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
-  const googlePendingRef = useRef(false);
+  const authPendingRef = useRef(false);
 
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
@@ -28,31 +31,39 @@ export default function LoginPage() {
   });
 
   const onSubmit = async (data: LoginFormValues) => {
-    await signIn.email({
-      email: data.email,
-      password: data.password,
-      fetchOptions: {
-        onResponse: (ctx) => {
-          if (ctx.response.ok) {
-            router.push("/");
-            router.refresh();
-          }
+    if (authPendingRef.current) return;
+    authPendingRef.current = true;
+    try {
+      await signIn.email({
+        email: data.email,
+        password: data.password,
+        fetchOptions: {
+          onResponse: (ctx) => {
+            if (ctx.response.ok) {
+              router.replace(returnTo);
+              router.refresh();
+            }
+          },
+          onError: (ctx) => {
+            toast.error(ctx.error.message || "Login failed");
+          },
         },
-        onError: (ctx) => {
-          toast.error(ctx.error.message || "Login failed");
-        },
-      },
-    });
+      });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "We couldn’t reach the sign-in service. Try again.");
+    } finally {
+      authPendingRef.current = false;
+    }
   };
 
   const handleGoogleSignIn = async () => {
-    if (googlePendingRef.current) return;
-    googlePendingRef.current = true;
+    if (authPendingRef.current || form.formState.isSubmitting) return;
+    authPendingRef.current = true;
     setIsGoogleLoading(true);
     try {
       await signIn.social({
         provider: "google",
-        callbackURL: window.location.origin,
+        callbackURL: `${window.location.origin}${returnTo}`,
         fetchOptions: {
           onError: (ctx) => {
             toast.error(ctx.error.message || "Google sign-in failed");
@@ -62,7 +73,7 @@ export default function LoginPage() {
     } catch {
       toast.error("Google sign-in failed");
     } finally {
-      googlePendingRef.current = false;
+      authPendingRef.current = false;
       setIsGoogleLoading(false);
     }
   };
@@ -91,7 +102,7 @@ export default function LoginPage() {
               {...form.register("email")}
               aria-invalid={form.formState.errors.email ? true : undefined}
               aria-describedby={form.formState.errors.email ? "login-email-error" : undefined}
-              className="w-full px-3 py-2 rounded-lg text-sm border focus:ring-2 focus:ring-opacity-50 transition-shadow outline-none"
+              className="min-h-11 w-full px-3 py-2 rounded-lg text-sm border focus:ring-2 focus:ring-opacity-50 transition-shadow outline-none"
               style={{
                 backgroundColor: "var(--color-bg-muted)",
                 borderColor: form.formState.errors.email ? "var(--color-danger)" : "var(--color-border)",
@@ -114,7 +125,7 @@ export default function LoginPage() {
               {...form.register("password")}
               aria-invalid={form.formState.errors.password ? true : undefined}
               aria-describedby={form.formState.errors.password ? "login-password-error" : undefined}
-              className="w-full px-3 py-2 rounded-lg text-sm border focus:ring-2 focus:ring-opacity-50 transition-shadow outline-none"
+              className="min-h-11 w-full px-3 py-2 rounded-lg text-sm border focus:ring-2 focus:ring-opacity-50 transition-shadow outline-none"
               style={{
                 backgroundColor: "var(--color-bg-muted)",
                 borderColor: form.formState.errors.password ? "var(--color-danger)" : "var(--color-border)",
@@ -130,9 +141,9 @@ export default function LoginPage() {
 
           <button
             type="submit"
-            disabled={form.formState.isSubmitting}
-            className="w-full flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-medium mt-6 transition-opacity hover:opacity-90 disabled:opacity-50"
-            style={{ backgroundColor: "var(--color-primary)", color: "#fff" }}
+            disabled={form.formState.isSubmitting || isGoogleLoading}
+            className="min-h-11 w-full flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-medium mt-6 transition-opacity hover:opacity-90 disabled:opacity-50"
+            style={{ backgroundColor: "var(--color-primary)", color: "var(--color-on-primary)" }}
           >
             {form.formState.isSubmitting && <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" />}
             Log in
@@ -153,9 +164,9 @@ export default function LoginPage() {
         <button
           type="button"
           onClick={handleGoogleSignIn}
-          disabled={isGoogleLoading}
+          disabled={isGoogleLoading || form.formState.isSubmitting}
           aria-busy={isGoogleLoading}
-          className="w-full flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-medium border transition-colors hover:bg-white/5 disabled:opacity-50"
+          className="min-h-11 w-full flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-medium border transition-colors hover:bg-[var(--color-bg-card)]/5 disabled:opacity-50"
           style={{ borderColor: "var(--color-border)", color: "var(--color-text-primary)" }}
         >
           {isGoogleLoading ? (
@@ -168,11 +179,19 @@ export default function LoginPage() {
 
         <p className="mt-6 text-center text-sm" style={{ color: "var(--color-text-secondary)" }}>
           Don&apos;t have an account?{" "}
-          <Link href="/auth/register" className="font-medium hover:underline" style={{ color: "var(--color-primary)" }}>
+          <Link href={`/auth/register?returnTo=${encodeURIComponent(returnTo)}`} className="font-medium hover:underline" style={{ color: "var(--color-primary)" }}>
             Sign up
           </Link>
         </p>
       </div>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<div className="min-h-[calc(100vh-140px)]" aria-hidden="true" />}>
+      <LoginPageContent />
+    </Suspense>
   );
 }

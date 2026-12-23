@@ -26,7 +26,7 @@ export default function Error({
       </h1>
       
       <p className="max-w-md mx-auto mb-8 text-sm" style={{ color: "var(--color-text-secondary)" }}>
-        {error.message || "An unexpected error occurred while loading this page."}
+        We couldn’t load this page. Please try again.
       </p>
       
       <button

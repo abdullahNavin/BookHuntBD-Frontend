@@ -13,7 +13,8 @@ api.interceptors.response.use(
       typeof window !== "undefined" &&
       !window.location.pathname.startsWith("/auth")
     ) {
-      window.location.href = "/auth/login";
+      const returnTo = `${window.location.pathname}${window.location.search}`;
+      window.location.href = `/auth/login?returnTo=${encodeURIComponent(returnTo)}`;
     }
     return Promise.reject(err);
   }

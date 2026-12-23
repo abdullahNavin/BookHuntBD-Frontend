@@ -26,7 +26,7 @@ export function ErrorMessage({
         <button
           type="button"
           onClick={onRetry}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors"
+          className="inline-flex min-h-11 items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors"
           style={{
             backgroundColor: "var(--color-bg-muted)",
             color: "var(--color-text-primary)",

@@ -1,225 +1,135 @@
 "use client";
 
-import { useState } from "react";
-import { Heart, ExternalLink, Bell, ArrowUp, ArrowDown, ChevronsUpDown } from "lucide-react";
+import { ArrowDown, ArrowUp, Bell, ChevronsUpDown, ExternalLink, Heart } from "lucide-react";
 import { SiteLogo } from "@/components/shared/SiteLogo";
+import { formatTaka } from "@/lib/format";
+import { safeExternalUrl } from "@/lib/safe-link";
+import { getClickOutUrl } from "@/lib/clickout";
+import { getContentLanguage } from "@/lib/content-language";
+import { useFilters } from "@/hooks/useFilters";
 import type { BookResult } from "@/types/book";
 import type { WishlistItem } from "@/types/wishlist";
 
-type SortKey = "title" | "site" | "price" | "oldPrice" | "discount";
+type SortKey = "site" | "price" | "discount";
 
 interface ResultsTableProps {
   results: BookResult[];
   wishlist?: WishlistItem[];
   onWishlistToggle?: (book: BookResult) => void;
   onAddAlert?: (book: BookResult) => void;
-  initialSort?: { key: SortKey; dir: "asc" | "desc" };
+  startIndex?: number;
+  clickOutsEnabled?: boolean;
 }
 
-function SortIcon({ active, dir }: { active: boolean; dir: "asc" | "desc" }) {
-  if (!active) return <ChevronsUpDown className="w-3 h-3 ml-1 inline opacity-40" />;
-  return dir === "asc"
-    ? <ArrowUp className="w-3 h-3 ml-1 inline" style={{ color: "var(--color-primary)" }} />
-    : <ArrowDown className="w-3 h-3 ml-1 inline" style={{ color: "var(--color-primary)" }} />;
+function SortIcon({ active, descending }: { active: boolean; descending: boolean }) {
+  if (!active) return <ChevronsUpDown className="ml-1 inline h-3.5 w-3.5 opacity-40" aria-hidden="true" />;
+  return descending
+    ? <ArrowDown className="ml-1 inline h-3.5 w-3.5 text-[var(--color-primary)]" aria-hidden="true" />
+    : <ArrowUp className="ml-1 inline h-3.5 w-3.5 text-[var(--color-primary)]" aria-hidden="true" />;
 }
 
-export function ResultsTable({
-  results,
-  wishlist = [],
-  onWishlistToggle,
-  onAddAlert,
-  initialSort,
-}: ResultsTableProps) {
-  const [localSort, setLocalSort] = useState<{ key: SortKey; dir: "asc" | "desc" }>(
-    initialSort ?? { key: "price", dir: "asc" }
-  );
+export function ResultsTable({ results, wishlist = [], onWishlistToggle, onAddAlert, startIndex = 0, clickOutsEnabled = false }: ResultsTableProps) {
+  const { filters, setFilter } = useFilters();
+  const wishlisted = new Set(wishlist.map((item) => item.link));
+  const activeKey: SortKey = filters.sort === "site_asc" ? "site" : filters.sort === "discount_desc" ? "discount" : "price";
 
-  const [prevInitialSort, setPrevInitialSort] = useState(initialSort);
-  if (
-    initialSort &&
-    (initialSort.key !== prevInitialSort?.key ||
-      initialSort.dir !== prevInitialSort?.dir)
-  ) {
-    setPrevInitialSort(initialSort);
-    setLocalSort(initialSort);
-  }
-
-  const wishlisted = new Set(wishlist.map((w) => w.link));
-
-  const handleHeaderClick = (key: SortKey) => {
-    setLocalSort((prev) => ({
-      key,
-      dir: prev.key === key && prev.dir === "asc" ? "desc" : "asc",
-    }));
+  const handleSort = (key: SortKey) => {
+    const nextSort = key === "price"
+      ? filters.sort === "price_asc" ? "price_desc" : "price_asc"
+      : key === "discount"
+        ? filters.sort === "discount_desc" ? "price_asc" : "discount_desc"
+        : filters.sort === "site_asc" ? "price_asc" : "site_asc";
+    setFilter("sort", nextSort);
   };
 
-  const sorted = [...results].sort((a, b) => {
-    const mul = localSort.dir === "asc" ? 1 : -1;
-    switch (localSort.key) {
-      case "title":   return mul * (a.title.localeCompare(b.title));
-      case "site":    return mul * (a.site.localeCompare(b.site));
-      case "price":   return mul * (a.price - b.price);
-      case "oldPrice": return mul * ((a.oldPrice ?? 0) - (b.oldPrice ?? 0));
-      case "discount": return mul * ((a.discount ?? 0) - (b.discount ?? 0));
-      default: return 0;
-    }
-  });
-
-  const thClass = "px-4 py-3 text-left text-xs font-medium uppercase tracking-wider select-none cursor-pointer transition-colors hover:opacity-80 whitespace-nowrap";
-  const thStaticClass = "px-4 py-3 text-left text-xs font-medium uppercase tracking-wider select-none whitespace-nowrap";
-  const tdClass = "px-4 py-3 text-sm";
-
-  const sortProps = (key: SortKey) => ({
-    scope: "col" as const,
-    "aria-sort": (localSort.key === key
-      ? localSort.dir === "asc"
-        ? "ascending"
-        : "descending"
-      : "none") as "ascending" | "descending" | "none",
-    tabIndex: 0,
-    onKeyDown: (e: React.KeyboardEvent<HTMLTableCellElement>) => {
-      if (e.key === "Enter" || e.key === " ") {
-        e.preventDefault();
-        handleHeaderClick(key);
-      }
-    },
-  });
+  const sortableHeading = (key: SortKey, label: string) => {
+    const isActive = activeKey === key;
+    const isDescending = (key === "price" && filters.sort === "price_desc") ||
+      (key === "discount" && filters.sort === "discount_desc");
+    return (
+      <th scope="col" aria-sort={isActive ? isDescending ? "descending" : "ascending" : "none"} className="whitespace-nowrap px-4 py-3 text-left text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-[var(--color-text-secondary)]">
+        <button
+          type="button"
+          onClick={() => handleSort(key)}
+          className="inline-flex items-center rounded-md transition-colors hover:text-[var(--color-primary)]"
+        >
+          {label}<SortIcon active={isActive} descending={isDescending} />
+        </button>
+      </th>
+    );
+  };
 
   return (
-    <div className="hidden md:block w-full overflow-auto rounded-xl border" style={{ borderColor: "var(--color-border)" }}>
-      <table className="w-full border-collapse" style={{ backgroundColor: "var(--color-bg-card)" }}>
-        <thead style={{ borderBottom: `1px solid var(--color-border)` }}>
-          <tr>
-            <th scope="col" className={thStaticClass} style={{ color: "var(--color-text-muted)" }}>#</th>
-            <th {...sortProps("title")} className={thClass} onClick={() => handleHeaderClick("title")} style={{ color: "var(--color-text-muted)" }}>
-              Title <SortIcon active={localSort.key === "title"} dir={localSort.dir} />
-            </th>
-            <th scope="col" className={thStaticClass} style={{ color: "var(--color-text-muted)" }}>Author</th>
-            <th {...sortProps("site")} className={thClass} onClick={() => handleHeaderClick("site")} style={{ color: "var(--color-text-muted)" }}>
-              Site <SortIcon active={localSort.key === "site"} dir={localSort.dir} />
-            </th>
-            <th {...sortProps("price")} className={thClass} onClick={() => handleHeaderClick("price")} style={{ color: "var(--color-text-muted)" }}>
-              Price <SortIcon active={localSort.key === "price"} dir={localSort.dir} />
-            </th>
-            <th {...sortProps("oldPrice")} className={thClass} onClick={() => handleHeaderClick("oldPrice")} style={{ color: "var(--color-text-muted)" }}>
-              Was <SortIcon active={localSort.key === "oldPrice"} dir={localSort.dir} />
-            </th>
-            <th {...sortProps("discount")} className={thClass} onClick={() => handleHeaderClick("discount")} style={{ color: "var(--color-text-muted)" }}>
-              Disc. <SortIcon active={localSort.key === "discount"} dir={localSort.dir} />
-            </th>
-            <th scope="col" className={thStaticClass} style={{ color: "var(--color-text-muted)" }}>Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {sorted.map((book, i) => {
-            const isWish = wishlisted.has(book.link);
-            return (
-              <tr
-                key={`${book.link}-${i}`}
-                id={`result-row-${i}`}
-                style={{
-                  borderTop: i > 0 ? `1px solid var(--color-border)` : undefined,
-                  transition: "background-color 0.15s",
-                }}
-                onMouseEnter={(e) =>
-                  (e.currentTarget.style.backgroundColor = "var(--color-bg-muted)")
-                }
-                onMouseLeave={(e) =>
-                  (e.currentTarget.style.backgroundColor = "transparent")
-                }
-              >
-                <td className={tdClass} style={{ color: "var(--color-text-muted)" }}>
-                  {i + 1}
-                </td>
-                <td className={tdClass} style={{ maxWidth: "240px" }}>
-                  <span
-                    className="font-medium line-clamp-2 block"
-                    style={{ color: "var(--color-text-primary)" }}
-                  >
-                    {book.title}
-                  </span>
-                </td>
-                <td className={tdClass} style={{ color: "var(--color-text-secondary)" }}>
-                  {book.author ?? "—"}
-                </td>
-                <td className={tdClass}>
-                  <SiteLogo site={book.site} />
-                </td>
-                <td className={tdClass}>
-                  <span className="font-semibold" style={{ color: "var(--color-text-primary)" }}>
-                    ৳ {book.price.toLocaleString()}
-                  </span>
-                </td>
-                <td className={tdClass}>
-                  {book.oldPrice ? (
-                    <span className="line-through text-xs" style={{ color: "var(--color-text-muted)" }}>
-                      ৳ {book.oldPrice.toLocaleString()}
-                    </span>
-                  ) : (
-                    <span style={{ color: "var(--color-text-muted)" }}>—</span>
-                  )}
-                </td>
-                <td className={tdClass}>
-                  {book.discount != null && book.discount > 0 ? (
-                    <span
-                      className="text-xs font-medium px-2 py-0.5 rounded-full"
-                      style={{
-                        backgroundColor: "color-mix(in srgb, var(--color-success) 15%, transparent)",
-                        color: "var(--color-success)",
-                      }}
-                    >
-                      {book.discount}%
-                    </span>
-                  ) : (
-                    <span style={{ color: "var(--color-text-muted)" }}>—</span>
-                  )}
-                </td>
-                <td className={tdClass}>
-                  <div className="flex items-center gap-1.5">
-                    <a
-                      href={book.affiliateLink || book.link}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium transition-opacity hover:opacity-90"
-                      style={{ backgroundColor: "var(--color-primary)", color: "#fff" }}
-                    >
-                      <ExternalLink className="w-3 h-3" aria-hidden="true" />
-                      Buy
-                    </a>
-                    {onWishlistToggle && (
-                      <button
-                        type="button"
-                        onClick={() => onWishlistToggle(book)}
-                        aria-label={isWish ? "Remove from wishlist" : "Add to wishlist"}
-                        className="p-1.5 rounded-md transition-colors"
-                        style={{
-                          color: isWish ? "var(--color-danger)" : "var(--color-text-muted)",
-                          backgroundColor: isWish
-                            ? "color-mix(in srgb, var(--color-danger) 10%, transparent)"
-                            : "transparent",
-                        }}
-                      >
-                        <Heart className="w-4 h-4" fill={isWish ? "currentColor" : "none"} />
-                      </button>
-                    )}
-                    {onAddAlert && (
-                      <button
-                        type="button"
-                        onClick={() => onAddAlert(book)}
-                        aria-label="Set price alert"
-                        className="p-1.5 rounded-md transition-colors hover:opacity-80"
-                        style={{ color: "var(--color-text-muted)" }}
-                      >
-                        <Bell className="w-4 h-4" aria-hidden="true" />
-                      </button>
-                    )}
-                  </div>
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+    <div className="hidden w-full overflow-hidden rounded-2xl border shadow-[0_14px_40px_-32px_rgba(32,42,36,0.4)] 2xl:block" style={{ borderColor: "var(--color-border)" }}>
+      <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Book search results table">
+        <table className="w-full min-w-[1120px] border-collapse" style={{ backgroundColor: "var(--color-bg-card)" }}>
+          <thead className="bg-[var(--color-bg-muted)]">
+            <tr className="border-b" style={{ borderColor: "var(--color-border)" }}>
+              <th scope="col" className="w-12 px-4 py-3 text-left text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-[var(--color-text-secondary)]">#</th>
+              <th scope="col" className="px-4 py-3 text-left text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-[var(--color-text-secondary)]">Book</th>
+              <th scope="col" className="px-4 py-3 text-left text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-[var(--color-text-secondary)]">Author</th>
+              {sortableHeading("site", "Bookshop")}
+              <th scope="col" className="whitespace-nowrap px-4 py-3 text-left text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-[var(--color-text-secondary)]">Availability</th>
+              {sortableHeading("price", "Price")}
+              <th scope="col" className="px-4 py-3 text-left text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-[var(--color-text-secondary)]">Was</th>
+              {sortableHeading("discount", "Saving")}
+              <th scope="col" className="px-4 py-3 text-left text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-[var(--color-text-secondary)]">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {results.map((book, index) => {
+              const isWishlisted = wishlisted.has(book.link);
+              const directStoreUrl = safeExternalUrl(book.affiliateLink) ?? safeExternalUrl(book.link);
+              const storeUrl = clickOutsEnabled && book.id && directStoreUrl
+                ? getClickOutUrl(book.id, directStoreUrl)
+                : directStoreUrl;
+              return (
+                <tr key={`${book.link}-${index}`} className="border-t transition-colors hover:bg-[var(--color-bg-muted)]" style={{ borderColor: "var(--color-border)" }}>
+                  <td className="px-4 py-4 text-xs font-medium text-[var(--color-text-secondary)]">{startIndex + index + 1}</td>
+                  <td className="max-w-[240px] px-3 py-4">
+                    <span lang={getContentLanguage(book.title)} className="line-clamp-2 block text-sm font-semibold leading-5 text-[var(--color-text-primary)]">{book.title}</span>
+                    {book.publisher && <span lang={getContentLanguage(book.publisher)} className="mt-1 block truncate text-xs text-[var(--color-text-secondary)]">{book.publisher}</span>}
+                  </td>
+                  <td className="max-w-[170px] px-3 py-4 text-sm text-[var(--color-text-secondary)]"><span lang={getContentLanguage(book.author)} className="line-clamp-2 break-words" title={book.author ?? undefined}>{book.author ?? "—"}</span></td>
+                  <td className="px-3 py-4"><SiteLogo site={book.site} /></td>
+                  <td className="whitespace-nowrap px-3 py-4 text-xs text-[var(--color-text-secondary)]">
+                    {book.inStock === true ? "In stock" : book.inStock === false ? "Out of stock" : "Unconfirmed"}
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-4 text-sm font-bold tracking-tight text-[var(--color-text-primary)]">{formatTaka(book.price)}</td>
+                  <td className="whitespace-nowrap px-3 py-4 text-xs text-[var(--color-text-secondary)]">
+                    {book.oldPrice && book.oldPrice > book.price ? <span className="line-through">{formatTaka(book.oldPrice)}</span> : "—"}
+                  </td>
+                  <td className="px-3 py-4">
+                    {book.discount != null && book.discount > 0
+                      ? <span className="inline-flex rounded-full bg-[var(--color-primary-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--color-primary)]">{book.discount}% off</span>
+                      : <span className="text-xs text-[var(--color-text-secondary)]">—</span>}
+                  </td>
+                  <td className="px-3 py-4">
+                    <div className="flex items-center gap-1">
+                      {storeUrl ? (
+                        <a href={storeUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-[var(--color-primary)] px-3 py-2 text-xs font-semibold text-[var(--color-on-primary)] transition hover:bg-[var(--color-primary-hover)]">
+                          <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />Shop
+                          <span className="sr-only">(opens in a new tab)</span>
+                        </a>
+                      ) : <span className="text-xs text-[var(--color-text-secondary)]">Link unavailable</span>}
+                      {onWishlistToggle && (
+                        <button type="button" onClick={() => onWishlistToggle(book)} aria-pressed={isWishlisted} aria-label={isWishlisted ? `Remove ${book.title} from wishlist` : `Save ${book.title} to wishlist`} className="flex h-11 w-11 items-center justify-center rounded-lg border transition hover:bg-[var(--color-danger-soft)]" style={{ borderColor: "var(--color-border)", color: isWishlisted ? "var(--color-danger)" : "var(--color-text-muted)" }}>
+                          <Heart className="h-4 w-4" fill={isWishlisted ? "currentColor" : "none"} aria-hidden="true" />
+                        </button>
+                      )}
+                      {onAddAlert && (
+                        <button type="button" onClick={() => onAddAlert(book)} aria-label={`Set a price alert for ${book.title}`} className="flex h-11 w-11 items-center justify-center rounded-lg border transition hover:bg-[var(--color-primary-soft)]" style={{ borderColor: "var(--color-border)", color: "var(--color-primary)" }}>
+                          <Bell className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

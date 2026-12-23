@@ -1,7 +1,7 @@
-# BookHuntBD Frontend — UI/UX Redesign PRD
+# BookHuntBD — Product & UI/UX PRD (v2)
 
-> **Scope:** `BookHuntBD-Frontend/` only. Home page (`/`) and Search Results page (`/search`).  
-> **Source of truth:** This document synthesizes two design prompts plus the existing `about.md`. Where they conflict, Prompt 1 (Figma-aligned spec) wins on visual tokens; Prompt 2 wins on UX detail. Backend contracts are never changed.
+> **Scope:** `BookHuntBD-Frontend/` — design system with **dark + light themes**, full **responsive** spec, redesigned **Home** (`/`) and **Search** (`/search`), expanded home sections, and a new **Admin Dashboard** (`/admin`). Backend work is specified in the companion **`backend-prd.md`**.  
+> **Source of truth:** v1 of this PRD (Figma-aligned spec + UX detail prompts), the project README, and the backend PRD. Where they conflict, v1 visual tokens still win for the **dark** theme; the light theme is defined in §2.1 and §13. Backend contracts change only **additively** (see §16).
 
 ---
 
@@ -19,6 +19,10 @@
 10. [Implementation Order & Workflow](#10-implementation-order--workflow)
 11. [Out of Scope](#11-out-of-scope)
 12. [Open Questions / Decisions Made](#12-open-questions--decisions-made)
+13. [Theme System — Dark & Light](#13-theme-system--dark--light) *(new)*
+14. [Responsive Design — All Devices](#14-responsive-design--all-devices) *(new)*
+15. [Admin Dashboard](#15-admin-dashboard) *(new)*
+16. [Backend Dependencies](#16-backend-dependencies) *(new)*
 
 ---
 
@@ -32,15 +36,15 @@ BookHuntBD is a **price-comparison web app** for Bangladeshi online bookstores. 
 
 | Rule | Detail |
 |------|--------|
-| **Frontend only** | Work exclusively inside `BookHuntBD-Frontend/`. Never touch `bookHuntBD-server/`. |
+| **Frontend scope** | Frontend work happens inside `BookHuntBD-Frontend/`. Backend changes are specified in `backend-prd.md` and shipped separately; the frontend must keep working (with graceful fallbacks) when a new backend endpoint is not yet deployed. |
 | **pnpm only** | Never run `npm` or `yarn` inside the frontend repo. |
-| **No API contract changes** | `GET /api/books/search?query&page&limit` returns `{results[], errors[], page, limit, total, cached}`. Shape is fixed. |
+| **Additive API changes only** | `GET /api/books/search` keeps returning `results`, `cached`, `query`, `page`, `limit`, `total`, `totalPages` and the failed-store list. New fields/params are additive and optional. **Note:** the README names the failed-store field `failed`, while v1 of this PRD used `errors[]`; the backend adds `errors: [{site, message}]` alongside `failed` (see `backend-prd.md` §5.1) and the frontend adapter reads either. |
 | **No new dependencies without approval** | All needed packages already exist in `package.json`. Ask before adding anything new. |
-| **No invented endpoints** | Trending feeds, categories, price history, store stats — none of these are in the backend. Must be static/placeholder with TODO comments pointing to `about.md §3.6`. |
+| **Endpoints come from the backend PRD** | Only call endpoints defined in `backend-prd.md`. Until an endpoint ships, the feature uses static data from `sample-data.ts` or hides itself (see §9 and §16). Never call an endpoint that is not specified. |
 | **No hardcoded secrets** | Only reference `NEXT_PUBLIC_API_URL` and `NEXT_PUBLIC_APP_NAME` via `src/lib/env.ts`. |
 | **Next.js 16 + React 19** | Check `node_modules/next/dist/docs/` before any structural changes. Server components by default; `"use client"` only where interactivity requires it. |
 | **Existing hooks reuse** | Reuse `useBooks`, `useWishlist`, `useAddToWishlist`, `useRemoveFromWishlist`, `useAlerts`, `useFilters`, `useDebounce`. Do NOT rewrite them (extend `useFilters` if needed). |
-| **Tailwind v4 conventions** | Use `@theme {}` in `globals.css` for all design tokens. No hardcoded hex values in components — reference via `var(--token)`. |
+| **Tailwind v4 + theme tokens** | Define semantic tokens as CSS variables for **both** themes (§2.1, §13) and expose them through `@theme inline`. No hardcoded hex values in components — reference tokens only. Every component must be verified in light **and** dark. |
 
 ---
 
@@ -48,54 +52,104 @@ BookHuntBD is a **price-comparison web app** for Bangladeshi online bookstores. 
 
 All tokens are defined as CSS custom properties inside a Tailwind v4 `@theme {}` block in `src/app/globals.css`. Components reference them via `var(--token)` only.
 
-### 2.1 Color Palette
+### 2.1 Color Palette (dual theme)
+
+Tokens are **semantic** (`--bg`, `--text`, …) and switch with `data-theme` on `<html>`. Tailwind utilities read them through `@theme inline`, so `bg-bg`, `text-muted`, `border-border` etc. work in both themes. Dark values are unchanged from v1; light values are new.
 
 ```css
-@theme {
-  /* ── Backgrounds (layered dark navy) ─────────────────── */
-  --color-bg:            #0B0D12;   /* page background */
-  --color-bg-alt:        #0E1117;   /* alternate section bg */
-  --color-surface:       #12151C;   /* surface panels */
-  --color-card:          #161A23;   /* elevated cards */
+/* globals.css */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
-  /* ── Borders ─────────────────────────────────────────── */
-  --color-border:        #242A3A;
-  --color-border-strong: #2F3750;
+/* ── LIGHT (default when theme = light or system prefers light) ── */
+:root,
+[data-theme="light"] {
+  color-scheme: light;
 
-  /* ── Text ────────────────────────────────────────────── */
-  --color-text:          #F4F6FA;   /* primary text */
-  --color-muted:         #8B93A7;   /* secondary/muted text */
-  --color-dim:           #6B7388;   /* very dim / decorative text only */
+  --bg:            #F6F8FC;   /* page background */
+  --bg-alt:        #EDF1F8;   /* alternate section bg */
+  --surface:       #FFFFFF;   /* surface panels */
+  --card:          #FFFFFF;   /* elevated cards */
 
-  /* ── Brand ───────────────────────────────────────────── */
-  --color-primary:       #4F8CFF;   /* blue — CTAs, links, focus rings */
-  --color-accent:        #8B5CF6;   /* violet accent */
-  --color-gradient-start:#4F8CFF;   /* button gradient start */
-  --color-gradient-end:  #6D6BFF;   /* button gradient end */
-  --color-gradient-text-from: #5B9BFF;
-  --color-gradient-text-to:   #A78BFA;
+  --border:        #DCE2EE;
+  --border-strong: #C3CCDD;
 
-  /* ── Semantic ────────────────────────────────────────── */
-  --color-success:       #22C55E;   /* best price, in-stock */
-  --color-success-alt:   #4ADE80;   /* lighter success highlight */
-  --color-warning:       #F59E0B;   /* discounts, amber banners */
-  --color-error:         #EF4444;   /* errors, out-of-stock */
+  --text:          #0E1320;   /* primary text */
+  --muted:         #4A5468;   /* secondary text */
+  --dim:           #667088;   /* decorative / tertiary only */
 
-  /* ── Typography ──────────────────────────────────────── */
-  --font-sans:    "Inter", "Anek Bangla", "Hind Siliguri", sans-serif;
-  --font-mono:    "JetBrains Mono", monospace;
+  --primary:       #2563EB;
+  --accent:        #7C3AED;
+  --gradient-start:#2563EB;
+  --gradient-end:  #5B5BF0;
+  --gradient-text-from: #2563EB;
+  --gradient-text-to:   #7C3AED;
 
-  /* ── Radius ──────────────────────────────────────────── */
-  --radius-card:    20px;   /* BookCard, section cards */
-  --radius-card-lg: 24px;   /* hero preview card, CTA banner */
-  --radius-btn:     12px;   /* buttons and text inputs */
-  --radius-pill:    999px;  /* pills, chips, badges */
+  --success:       #15803D;
+  --success-alt:   #16A34A;
+  --warning:       #B45309;
+  --error:         #DC2626;
 
-  /* ── Shadows ─────────────────────────────────────────── */
-  --shadow-card: 0 4px 24px rgba(0,0,0,0.4);
-  --shadow-glow: 0 0 40px rgba(79,140,255,0.15);
+  --shadow-card:   0 2px 16px rgba(15, 23, 42, 0.08);
+  --shadow-glow:   0 0 40px rgba(37, 99, 235, 0.12);
+  --glow-opacity:  0.16;      /* GlowBlob opacity */
+}
+
+/* ── DARK ── */
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg:            #0B0D12;
+  --bg-alt:        #0E1117;
+  --surface:       #12151C;
+  --card:          #161A23;
+
+  --border:        #242A3A;
+  --border-strong: #2F3750;
+
+  --text:          #F4F6FA;
+  --muted:         #8B93A7;   /* verify AA on --card; lighten if it fails */
+  --dim:           #6B7388;
+
+  --primary:       #4F8CFF;
+  --accent:        #8B5CF6;
+  --gradient-start:#4F8CFF;
+  --gradient-end:  #6D6BFF;
+  --gradient-text-from: #5B9BFF;
+  --gradient-text-to:   #A78BFA;
+
+  --success:       #22C55E;
+  --success-alt:   #4ADE80;
+  --warning:       #F59E0B;
+  --error:         #EF4444;
+
+  --shadow-card:   0 4px 24px rgba(0, 0, 0, 0.4);
+  --shadow-glow:   0 0 40px rgba(79, 140, 255, 0.15);
+  --glow-opacity:  0.30;
+}
+
+/* ── Tailwind v4 mapping (utilities read the live variables) ── */
+@theme inline {
+  --color-bg: var(--bg);               --color-bg-alt: var(--bg-alt);
+  --color-surface: var(--surface);     --color-card: var(--card);
+  --color-border: var(--border);       --color-border-strong: var(--border-strong);
+  --color-text: var(--text);           --color-muted: var(--muted);   --color-dim: var(--dim);
+  --color-primary: var(--primary);     --color-accent: var(--accent);
+  --color-success: var(--success);     --color-success-alt: var(--success-alt);
+  --color-warning: var(--warning);     --color-error: var(--error);
+
+  --font-sans: "Inter", "Anek Bangla", "Hind Siliguri", sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+
+  --radius-card: 20px;  --radius-card-lg: 24px;
+  --radius-btn: 12px;   --radius-pill: 999px;
 }
 ```
+
+**Theme rules**
+- Components never reference a hex value or a literal `dark:` color — only tokens. A `dark:` variant is allowed for non-color differences (e.g. image `brightness`).
+- Tinted surfaces use `color-mix(in srgb, var(--token) N%, transparent)` so they adapt automatically.
+- Store brand colors (§2.2) are used for **dots, borders and tints**; pill **text** uses `color-mix(in srgb, <brand> 65%, var(--text))` so it stays AA-readable in both themes.
+- Full behaviour (persistence, no-flash, System mode, toggle UX) is in §13.
 
 ### 2.2 Store Brand Colors
 
@@ -169,6 +223,7 @@ export const STORE_META: Record<string, { label: string; color: string }> = {
 - **Content max-width:** `1200px`, `margin: 0 auto`, `padding: 0 1.5rem`.
 - **Section vertical padding:** `py-20` desktop, `py-12` mobile.
 - **Card radius:** `var(--radius-card)` = 20px.
+- **Breakpoints, fluid type, safe areas, touch targets:** see §14 (authoritative for all layout decisions).
 
 ---
 
@@ -233,6 +288,50 @@ src/
 - `src/components/search/Pagination.tsx` — keep, minor token update only
 - `src/components/search/NoResults.tsx` — keep, minor token update only
 - `src/components/shared/PriceBadge.tsx`, `ErrorMessage.tsx`, `SkeletonCard.tsx` — keep, minor token update only
+
+### 3.1 Additional files (v2)
+
+```
+src/
+├── app/
+│   ├── layout.tsx                  ← MODIFY: no-flash theme script, ThemeProvider, <html suppressHydrationWarning>
+│   ├── privacy/page.tsx            ← NEW (stub → real content)
+│   └── admin/                      ← NEW route group (see §15)
+│       ├── layout.tsx              ← AdminShell + role guard + <meta robots noindex>
+│       ├── page.tsx                ← Overview
+│       ├── stores/page.tsx
+│       ├── scrapers/page.tsx
+│       ├── featured/page.tsx
+│       ├── users/page.tsx
+│       ├── alerts/page.tsx
+│       ├── cache/page.tsx
+│       ├── analytics/page.tsx
+│       ├── newsletter/page.tsx
+│       ├── audit-log/page.tsx
+│       └── settings/page.tsx
+├── components/
+│   ├── theme/
+│   │   ├── ThemeProvider.tsx       ← NEW ("use client"; no extra dependency)
+│   │   ├── ThemeToggle.tsx         ← NEW (Light / Dark / System)
+│   │   └── theme-script.ts         ← NEW (string injected in <head>)
+│   ├── home/
+│   │   ├── WhySection.tsx          ← NEW (§5.12)
+│   │   ├── PopularAuthorsSection.tsx ← NEW (§5.13)
+│   │   ├── StoreStatusSection.tsx  ← NEW (§5.14)
+│   │   ├── HowWeEarnSection.tsx    ← NEW (§5.15)
+│   │   └── NewsletterSection.tsx   ← NEW (§5.16)
+│   ├── search/
+│   │   ├── SuggestList.tsx         ← NEW (autocomplete, §6.12)
+│   │   └── PriceHistoryPopover.tsx ← NEW (inline-SVG sparkline, §6.12)
+│   └── admin/                      ← NEW (see §15.5)
+├── hooks/
+│   ├── useStats.ts, useTrending.ts, usePopularSearches.ts, usePopularAuthors.ts,
+│   ├── useStoreStatus.ts, useSuggest.ts, usePriceHistory.ts, useNewsletter.ts   ← NEW (home/search data)
+│   └── admin/                      ← NEW (one TanStack Query hook per admin resource)
+└── lib/
+    ├── adapters.ts                 ← NEW: maps `failed`/`errors`, optional new fields → UI types
+    └── roles.ts                    ← NEW: isAdmin(session) helper (UI hint only; server enforces)
+```
 
 ---
 
@@ -364,6 +463,24 @@ Props: color: "blue" | "violet"; className?: string
 - Remove inline `SITE_LABELS` and `SITE_COLORS` records.
 - Import from `stores.ts`: `STORE_META`.
 - Same visual output — colored pill with label.
+
+### 4.10 v2 changes to shared components
+
+**Navbar (extends 4.1)**
+- Add `<ThemeToggle>` (icon button, right side, before auth controls). Shows sun/moon for the **resolved** theme; opens a small menu with **Light / Dark / System**. `aria-label="Change theme"`, selected option exposed with `aria-checked`.
+- Nav links: Search · Trending Deals · How it works · **Stores** (`/#stores`). "Trending Deals" scrolls to `/#trending` (replaces the placeholder `bestseller` search).
+- If `session.user.role === "admin"`, the user dropdown shows **Admin dashboard** (`/admin`). Never shown to other users. This is a convenience only — the server enforces access.
+- "Sign in with Google" becomes **Sign in** → `/auth/login` (email/password remains available); Google stays one click inside that page.
+- Mobile: the hamburger sheet contains nav links, theme control (segmented Light/Dark/System), and auth actions; tap targets ≥ 44px; sheet closes on route change and on `Esc`.
+- Navbar background uses `color-mix(in srgb, var(--bg-alt) 85%, transparent)` so it works in both themes.
+
+**Footer (extends 4.2)**
+- Add a segmented theme control (Light / Dark / System) in the bottom bar.
+- Copyright uses the current year at render time (`new Date().getFullYear()`), not a hardcoded year.
+- About column adds: **How we earn** (`/#how-we-earn`), **Store status** (`/#store-status`), Privacy (`/privacy`).
+- Footer stays a server component; the theme control is a small client island.
+
+**SiteLogo / StorePill / BookCover** — verified in both themes; `BookCover` gradient fallback uses `color-mix` tints of `--primary`/`--accent` and `var(--text)` for the title so it is legible in light and dark.
 
 ---
 
@@ -566,19 +683,105 @@ Card: `var(--color-card)`, `border: 1px solid var(--color-border)`, `border-radi
 export default function HomePage() {
   return (
     <main>
-      <HeroSection />
-      <StoreStrip />
-      <StatsSection />
-      <HowItWorks />
-      <TrendingSection />
-      <CategorySection />
-      <WishlistFeatureSection />
-      <FaqSection />
-      <FinalCtaBanner />
+      <HeroSection />               {/* P0 */}
+      <StoreStrip />                {/* P0 */}
+      <StatsSection />              {/* P0 — real numbers when /api/stats ships */}
+      <HowItWorks />                {/* P0 */}
+      <WhySection />                {/* P0 — new, static */}
+      <TrendingSection />           {/* P0 static → P1 live (/api/trending) */}
+      <PopularAuthorsSection />     {/* P1 — new, hides if no data */}
+      <CategorySection />           {/* P0 */}
+      <WishlistFeatureSection />    {/* P0 */}
+      <StoreStatusSection />        {/* P1 — new, hides if no data */}
+      <HowWeEarnSection />          {/* P0 — new, static (trust + legal) */}
+      <NewsletterSection />         {/* P1 — new, needs /api/newsletter */}
+      <FaqSection />                {/* P0 — expanded to 8 questions */}
+      <FinalCtaBanner />            {/* P0 */}
     </main>
   );
 }
 ```
+
+Narrative order: **hook → trust → how it works → why → discover → engage → transparency → convert**. Sections marked P1 depend on backend endpoints and must **render nothing** (not an empty frame) while loading fails or the endpoint is unavailable. Alternate section backgrounds between `--bg` and `--bg-alt`; every section is theme-aware (§13) and responsive (§14).
+
+**Upgrades to existing sections (apply with their v1 specs above):**
+- **Hero chips (5.1 item 5):** show the top 6 queries from `usePopularSearches()` (7-day window); fall back to the static list. Chips never contain user-identifying data.
+- **Hero search:** pressing `/` outside an editable field focuses the search input (matches current behavior in the README). Input `autoFocus` only on desktop, as before.
+- **StatsSection (5.4):** `Books tracked` and `Price drops this week` come from `useStats()` once `/api/stats` ships; until then the v1 placeholders remain, flagged by a `// TODO` and **visually unchanged** (no fake "live" indicator).
+- **TrendingSection (5.6):** reads `useTrending()` (curated in Admin → Featured, §15) with `TRENDING_SAMPLE` fallback. Section `id="trending"`. Add a "View all deals" link to `/search?query=...`.
+- **FAQ (5.9):** expand to the 8 questions in 5.17.
+- **Footer store links (4.2):** unchanged.
+
+### 5.12 Why BookHuntBD (`WhySection.tsx`) — server component — P0
+
+Eyebrow `WHY BOOKHUNTBD`, title `"Built for Bangladeshi book buyers"`. `grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6`, six cards (icon, title, 1–2 line body):
+
+| Icon | Title | Body |
+|------|-------|------|
+| `Layers` | One search, nine stores | Stop opening tabs. Every result comes from the stores' own listings. |
+| `Scale` | Ranked by price, not by who pays | Results are sorted by what you choose. Affiliate links never change the order. |
+| `Languages` | Bangla-friendly search | Search in বাংলা or English — titles and authors render correctly. |
+| `BellRing` | Price alerts | Set a target price; we check every 6 hours and email you. |
+| `ShieldCheck` | No checkout, no payments | You always buy directly from the bookstore. |
+| `Smartphone` | Fast on mobile | Light pages, built for phones and slower connections. |
+
+Cards use the standard card style + hover lift. Static content; no data dependency.
+
+### 5.13 Popular Authors (`PopularAuthorsSection.tsx`) — `"use client"` — P1
+
+- Eyebrow `DISCOVER`, title `"Popular authors"`. Data: `usePopularAuthors()` → `GET /api/authors/popular` (curated in Admin → Featured).
+- Layout: horizontal scroll-snap row on mobile (cards ~140px), `grid-cols-3 md:grid-cols-4 lg:grid-cols-6` on larger screens. Each item: circular avatar (initial in gradient — no photos, avoids rights issues), name (Bangla/English), optional book count. Link: `/search?query=<author>`.
+- Not available / empty → render nothing. Loading → 6 skeleton circles.
+- Keyboard: row is a list of links; scroll container is focusable only if it overflows; visible focus ring.
+
+### 5.14 Store Status (`StoreStatusSection.tsx`) — `"use client"` — P1
+
+- `id="store-status"`. Eyebrow `TRANSPARENCY`, title `"Live store status"`, subtitle `"We check each store every few minutes so you know when results may be incomplete."`
+- Data: `useStoreStatus()` → `GET /api/stores/status` returns per-store `{site, status: "operational"|"degraded"|"down", lastSuccessAt, avgResponseMs}`.
+- Nine rows/cards: store pill, status dot **plus text label** (never color alone), "checked N min ago". Summary line: `"8 of 9 stores operational"`.
+- Responsive: 1 column (mobile) → 3×3 grid (lg). Auto-refetch every 60 s while visible (`refetchInterval` paused when tab hidden).
+- If `down` stores exist, the search page's partial-results banner links here.
+- Endpoint unavailable → render nothing.
+
+### 5.15 How We Earn (`HowWeEarnSection.tsx`) — server component — P0
+
+- `id="how-we-earn"`. Eyebrow `OUR PROMISE`, title `"How BookHuntBD makes money"`.
+- Copy (plain, honest): BookHuntBD is free to use. When you click **Buy** and purchase from some stores, we may earn a small commission through affiliate links, at no extra cost to you. Affiliate links never affect result ranking. Any future sponsored placement will be clearly labelled "Sponsored". We don't sell your search history.
+- Layout: left text, right 3 small "promise" tiles (`Free for readers`, `Ranking never paid`, `Clearly labelled`).
+- Links to `/privacy`. The same disclosure appears as a one-line note near **Buy** buttons on the search page (§6.12).
+- This section is required before any monetization goes live (affiliate-disclosure compliance).
+
+### 5.16 Newsletter / Weekly Deals (`NewsletterSection.tsx`) — `"use client"` — P1
+
+- Eyebrow `STAY UPDATED`, title `"Get the best book deals weekly"`, subtitle `"One short email a week. Unsubscribe anytime."`
+- Form: email input + `Subscribe` button (React Hook Form + Zod, already in deps). Consent line with link to `/privacy`. Honeypot field for bots.
+- Calls `useNewsletter()` → `POST /api/newsletter/subscribe`. **Double opt-in:** success state reads `"Check your inbox to confirm."`
+- States: idle, submitting (button spinner, disabled), success, already-subscribed (neutral message, no account enumeration beyond that), validation error, 429 rate-limited, server error with retry. Announce results via `aria-live="polite"`.
+- Endpoint unavailable → render nothing.
+
+### 5.17 FAQ — expanded copy (replaces the 4-item table in 5.9)
+
+| Question | Answer |
+|----------|--------|
+| Is BookHuntBD free? | Yes. Searching needs no account; create one only for wishlists and price alerts. |
+| How fresh are the prices? | Results are cached for up to 24 hours (look for the "Cached" badge). Price alerts are re-checked every 6 hours. Always confirm the final price on the store's page. |
+| Do you sell books? | No. We are a comparison tool. **Buy** takes you to the bookstore; there is no cart or payment here. |
+| Why is a store sometimes missing? | A store may be slow or changed its website. An amber banner lists which stores didn't respond; you can retry. Check **Store status** on this page. |
+| How do price alerts work? | Pick a book, set a target price, and we email you when any matching listing reaches it or drops below. |
+| How does BookHuntBD make money? | Through affiliate commissions at no cost to you. Rankings are never paid. See **How we earn**. |
+| Can I search in Bangla? | Yes — search by Bangla or English title, author, or publisher. |
+| A price looks wrong — what should I do? | Prices come from the stores and can change quickly. Open the store link to verify, and use the **Report a problem** link (opens a pre-filled email) so we can fix scraping issues. |
+
+### 5.18 Optional P2 — PWA install prompt
+
+Not part of the first release. When added: standard web-app manifest + a dismissible "Add to home screen" banner shown only on mobile after the second visit. Requires no new dependency (manifest + icons only); service-worker caching is a separate decision.
+
+### 5.19 Home page cross-cutting requirements
+
+- **Loading/empty/error:** each data-backed section defines skeleton, empty (render nothing), and error (render nothing + silent retry) states. A failing optional section must never break the page.
+- **Performance:** only the hero is above the fold; everything else may lazy-hydrate (`next/dynamic` for client sections below the fold). LCP element is the hero H1/search bar (no hero image).
+- **Both themes + all breakpoints:** each section is checked in light and dark at 375 / 768 / 1440 (§13, §14).
+- **No fabricated social proof:** no testimonials, user counts, or ratings unless backed by real data/consent.
 
 ---
 
@@ -759,6 +962,29 @@ When `error` has HTTP status 429:
 - Previous / Next + numbered page buttons.
 - Bound to the `page` URL param via `setFilter("page", n.toString())`.
 
+### 6.12 Search page — v2 additions
+
+**Theme & layout:** all search components use tokens only and are verified in both themes. Layout per breakpoint is defined in §14.3.
+
+**Filtering correctness (changes v1 §6.3 decision).** v1 applied `priceMin`, `priceMax`, `discount`, `inStock` client-side on `data.results`. Because the API **paginates (default 10, max 50)**, client-side filtering only filters the current page and breaks counts and page numbers. v2 therefore:
+1. **Preferred:** send these as query params once the backend supports them (`priceMin`, `priceMax`, `minDiscount`, `inStock` — see `backend-prd.md` §5.1). Pagination and totals then stay correct.
+2. **Interim fallback (until shipped):** request `limit=50`, filter client-side, and paginate client-side with a note that filters apply to the first 50 results. Gate with a single `SERVER_FILTERS` capability flag in `src/lib/adapters.ts`.
+
+**Grouping.** Use server `groups[]` (ISBN-aware) when the response includes it; otherwise use `normalizeKey()` from v1 §6.6 on `results`. UI is identical either way. Show a small "Different editions?" hint when a group contains listings with differing publishers.
+
+**Autocomplete (P1).** `SearchBar` shows up to 6 suggestions from `useSuggest(debouncedQuery)` (`GET /api/books/suggest?q=`, min 2 chars, 250 ms debounce). WAI-ARIA combobox pattern: `role="combobox"`, `aria-expanded`, `aria-controls`, `aria-activedescendant`; ↑/↓/Enter/Esc work; suggestions never block plain submit. Hidden if the endpoint is unavailable.
+
+**Price history (P1).** In each `BookCard`, a "Price history" button opens `PriceHistoryPopover` (Radix Dialog on mobile, popover on desktop) with an **inline-SVG** line chart (no chart library) for the best store, last 30/90 days, from `GET /api/books/:id/history`. Requires ≥ 3 data points; otherwise the button is hidden. Chart has a text summary for screen readers ("Lowest ৳310 on 12 Oct; now ৳320").
+
+**Click-out tracking.** `Buy` links point to the API redirect (`/api/out/:listingId`) when `listing.id` is present, otherwise to `link`/`affiliateLink` directly. Always `target="_blank"` and `rel="noopener noreferrer sponsored"` for affiliate links. A one-line disclosure ("We may earn a commission — see How we earn") sits under the best-price box.
+
+**Other**
+- **Recent searches:** last 5 queries in `localStorage` (guarded with try/catch), shown on the empty "no query" state; "Clear" button.
+- **Share:** copy-link button for the current search URL (toast on success).
+- **Rate-limit state (6.9):** use the `Retry-After` header when present instead of a fixed 60 s.
+- **Retry banner:** link "See store status" → `/#store-status`.
+- **Result density:** Table view collapses to stacked cards below `md` (never horizontal scroll for primary content).
+
 ---
 
 ## 7. State Handling & Edge Cases
@@ -839,6 +1065,26 @@ All interactive elements must have visible focus rings. Tab order must be logica
 - No new `any` types introduced; extend existing types in `src/types/` as needed.
 - No secrets or API URLs hardcoded; reference `env.ts` only.
 
+### Theme, device, and admin accessibility (v2)
+
+| Foreground | Background | Light theme | Dark theme |
+|-----------|-----------|-------------|-----------|
+| `--text` | `--card` | ≈ 17:1 ✅ | ≈ 15:1 ✅ |
+| `--muted` | `--card` | ≈ 7.5:1 ✅ | ⚠️ verify (lighten token if < 4.5:1) |
+| `--dim` | `--card` | ≈ 5:1 (large/decorative only) | ⚠️ decorative only |
+| white | gradient button (`--gradient-start` → `--gradient-end`) | verify ≥ 4.5:1 | verify ≥ 4.5:1 |
+| `--success` / `--warning` / `--error` text | `--card` | verify each ≥ 4.5:1 | verify each ≥ 4.5:1 |
+
+Ratios are targets: **measure in both themes with a contrast checker** and adjust tokens (not components) when a pair fails. Non-text UI (borders of inputs, focus rings) needs ≥ 3:1.
+
+- Never use color alone: store status, best price, discounts, errors all pair color with text or an icon.
+- `ThemeToggle`: keyboard operable, announces the selected mode, honors `prefers-color-scheme` for System.
+- `prefers-reduced-motion` already disables animations (2.4); also disable the theme-switch cross-fade.
+- Support **200% zoom** and browser text-size increase without loss of content or horizontal scrolling of primary content (reflow at 320 CSS px).
+- Touch targets ≥ 44×44px; hover-only affordances must have a tap/focus equivalent.
+- **Admin:** data tables use real `<table>` semantics (`<caption>`, `<th scope>`), sortable headers are buttons with `aria-sort`, dialogs trap focus and restore it, destructive actions require a labelled confirmation, toasts use `aria-live`.
+- Run automated checks (axe via browser devtools or CI if available) on Home, Search, Admin Overview in both themes; no critical/serious violations.
+
 ---
 
 ## 9. Static / Placeholder Data Policy
@@ -865,49 +1111,67 @@ All placeholder data lives in **`src/lib/sample-data.ts`** with this header:
 | `STATS_PLACEHOLDER.booksTracked` | `StatsSection` | Needs aggregate stats endpoint |
 | `STATS_PLACEHOLDER.priceDrops` | `StatsSection` | Needs aggregate stats endpoint |
 
+**v2 note:** each export below is replaced by a real API hook as `backend-prd.md` ships (`/api/stats`, `/api/trending`). The hook returns real data when available and falls back to the sample constant on 404/network error, so the UI never breaks during staged rollout. Fallback data must remain visually identical and must not be labelled "live".
+
 Sample books in `TRENDING_SAMPLE` must use plausible real Bangladeshi books (real authors, real titles). They link to `/search?query=<title>` so users see actual real results.
 
 ---
 
 ## 10. Implementation Order & Workflow
 
-Implement in this exact order to keep the app buildable at every step:
+Keep the app buildable and shippable at the end of every phase. Backend phases (A–H) are in `backend-prd.md` §12; dependencies are noted.
 
-1. **Design tokens & fonts** — `globals.css` (full token replacement) + `layout.tsx` (Bangla font)
-2. **`src/lib/stores.ts`** and **`src/lib/sample-data.ts`** and **`src/lib/normalize.ts`**
-3. **UI atoms** — `StorePill`, `PriceChip`, `DiscountBadge`, `BookCover`, `SectionHead`, `GlowBlob`
-4. **Migrate `SiteLogo`** to use `stores.ts`
-5. **Navbar** (full redesign, mobile hamburger sheet)
-6. **Footer** (full redesign)
-7. **Home sections** (in order): `HeroSection` → `HeroPreviewCard` → `StoreStrip` → `StatsSection` → `HowItWorks` → `TrendingSection` → `CategorySection` → `WishlistFeatureSection` → `FaqSection` → `FinalCtaBanner`
-8. **Assemble `src/app/page.tsx`** (home page)
-9. **Extend `useFilters`** (new URL params)
-10. **Redesign `SearchFilters`** (new filter types + mobile bottom-sheet)
-11. **Redesign `BookCard`** (grouped layout, PriceChips, best-price box)
-12. **Enhance `SearchBar`** (clear button, 64px height, gradient button)
-13. **Update search `page.tsx`** (new layout, grouping logic, rate-limit state, all states)
-14. **Update minor shared components** to new tokens: `ResultsTable`, `ResultsGrid`, `Pagination`, `NoResults`, `SkeletonCard`, `PriceBadge`, `ErrorMessage`
-15. **`pnpm lint`** → fix all errors
-16. **`pnpm build`** → fix all TypeScript and Next.js errors
-17. **Final review**: responsive at 375 / 768 / 1440; keyboard nav; Bangla text rendering; CLS check
+**Phase 1 — Tokens, theme, fonts**
+1. `globals.css`: dual-theme tokens + `@theme inline` + `@custom-variant dark` (§2.1).
+2. `layout.tsx`: Bangla font, no-flash theme script, `ThemeProvider` (§13).
+3. `ThemeToggle` (temporary placement in Navbar).
+
+**Phase 2 — Foundation**
+4. `stores.ts`, `sample-data.ts`, `normalize.ts`, `adapters.ts`, `roles.ts`.
+5. UI atoms: `StorePill`, `PriceChip`, `DiscountBadge`, `BookCover`, `SectionHead`, `GlowBlob`. Migrate `SiteLogo`.
+
+**Phase 3 — Shared layout**
+6. Navbar (theme, mobile sheet, admin link) and Footer (§4.10).
+
+**Phase 4 — Home (P0)**
+7. Sections in order: Hero → HeroPreviewCard → StoreStrip → Stats → HowItWorks → **Why** → Trending (static) → Category → WishlistFeature → **HowWeEarn** → FAQ (8 Qs) → FinalCta.
+8. Assemble `page.tsx`.
+
+**Phase 5 — Search**
+9. Extend `useFilters`; redesign `SearchFilters`, `BookCard`, `SearchBar`; update search `page.tsx` (states, grouping, rate limit).
+10. Update minor shared components to tokens (`ResultsTable`, `ResultsGrid`, `Pagination`, `NoResults`, `SkeletonCard`, `PriceBadge`, `ErrorMessage`).
+11. Gate: `pnpm lint`, `pnpm build`, both themes, 375/768/1440.
+
+**Phase 6 — Admin dashboard** *(needs backend phases A + D: roles and `/api/admin/*`)*
+12. Admin shell, role guard, shared admin components, Overview, then Stores/Scrapers, Users, Alerts, Cache, Featured, Analytics, Newsletter, Audit log, Settings (§15).
+
+**Phase 7 — Live data & P1 sections** *(as backend phases C, E, F, G land)*
+13. `useStats`, `useTrending`, `usePopularSearches` → live Home data.
+14. `PopularAuthorsSection`, `StoreStatusSection`, `NewsletterSection`.
+15. Search: server filters + groups, autocomplete, price history, click-out redirect.
+
+**Phase 8 — Release QA**
+16. `pnpm lint` (zero errors) → `pnpm build` (no TS errors).
+17. Responsive matrix (§14.6), both themes, keyboard-only pass, Bangla rendering, CLS check, Lighthouse (mobile) budgets (§14.5), axe checks.
+18. Staged rollout behind capability flags; verify graceful fallback with each new endpoint disabled.
 
 ---
 
 ## 11. Out of Scope
 
-The following are explicitly **not** part of this redesign pass:
+Not part of this pass:
 
-- Wishlist page (`/wishlist`) — inherits new tokens automatically, no redesign
-- Alerts page (`/alerts`) — same
-- Login / Register pages (`/auth/*`) — same
-- `CreateAlertDialog` component — reused as-is
-- Any backend changes
-- Admin dashboard
-- ISBN-based book matching (replace heuristic grouping when backend ready)
-- Price history sparklines (no backend support — omit entirely)
-- Rokomari affiliate link full wiring (env var exists, leave as-is)
-- Dark / light mode toggle (dark-only for this pass)
-- Privacy page content (stub only)
+- **Redesign** of `/wishlist`, `/alerts`, `/auth/*` and `CreateAlertDialog`. They inherit the new tokens (both themes) and must pass the responsive/theme QA in §14 and §13, but get no layout redesign.
+- Checkout, cart, payments, or selling books.
+- User-submitted prices, reviews, ratings, or comments.
+- Native mobile apps (a PWA install prompt is optional P2, §5.18).
+- Full UI translation (i18n of interface strings). Bangla **content** search/display is in scope; translating the interface is not.
+- Real-time updates over WebSockets (polling is sufficient).
+- Third-party analytics SDKs (first-party click/search events only; see backend PRD).
+- Rokomari affiliate wiring beyond the existing env/link behavior (generalized affiliate handling is in the backend PRD, behind admin settings).
+- Paid sponsored placements (disclosure and labelling are specced; selling placements is a later business decision).
+
+*Moved **into** scope in v2:* light mode, admin dashboard, price history, ISBN-aware grouping (backend), server-side filters, newsletter.
 
 ---
 
@@ -915,22 +1179,294 @@ The following are explicitly **not** part of this redesign pass:
 
 | Topic | Decision |
 |-------|----------|
-| Dark vs. light mode | **Dark mode only** for this pass (clarified by user). |
+| Dark vs. light mode | **Both** (v2). Default is **System**; user can force Light or Dark; choice persists in `localStorage`. See §13. *(v1 was dark-only.)* |
 | `@radix-ui/react-accordion` | Check `node_modules/` transitive deps first. Install via `pnpm add` if missing (needs approval). Fallback: simple `useState` accordion. |
 | `@radix-ui/react-slider` (price range) | Only use if already a transitive dep. Fallback: two `<input type="number">` fields. |
 | `@radix-ui/react-tabs` (trending) | Check transitive deps. Fallback: simple `useState` tab switcher — no additional install. |
 | Dual-thumb price range | Two number inputs as accessible fallback if slider not available. |
 | Title grouping heuristic | `normalizeKey(title, author)` in `normalize.ts`; clearly documented as temporary. |
-| New filter params (priceMin/Max/discount/inStock) | Applied **client-side only** on `data.results`; not sent to API. |
+| New filter params (priceMin/Max/discount/inStock) | Sent to the API once the backend supports them; interim client-side fallback uses `limit=50` and client pagination. v1's page-only client filtering was incorrect with server pagination (see §6.12). |
 | Hero visual element | No heavy images — CSS gradient `<GlowBlob>` blobs + static `<HeroPreviewCard>`. |
 | Trending section | Static sample data from `sample-data.ts` with TODO. Tab switcher via `useState`. |
 | Store brand colors | Updated to Prompt 1 spec values in `stores.ts` (different from existing `SiteLogo.tsx` hardcoded values). |
 | Scroll-triggered animations | CSS `@keyframes fadeSlideUp` + small `IntersectionObserver` utility. No JS animation library needed. |
+| Theme library | **No new dependency.** Small custom provider + inline pre-hydration script. `next-themes` is an acceptable alternative **only with approval**. |
+| Admin dashboard location | Inside the same Next.js app under `/admin` (route group, own layout), not a separate app. Server-enforced roles; UI guard is cosmetic. |
+| Charts | Inline SVG components (sparkline, line, bar). A chart library (e.g. recharts) needs explicit approval. |
+| Data tables in admin | Plain semantic `<table>` + TanStack Query pagination. `@tanstack/react-table` needs approval. |
+| Testimonials / user counts | **Not included** until real, consented data exists. |
+| New home sections | WhySection, PopularAuthors, StoreStatus, HowWeEarn, Newsletter added; P1 sections hide themselves without data. |
+| Failed-store field name | Backend returns both `failed` (README) and `errors[{site,message}]` (v1 PRD); frontend adapter accepts either. |
 | `semple.html` in `src/` | Unrelated artifact — left completely untouched. |
 | Hero search bar autoFocus | Only on desktop — no `autoFocus` on mobile to prevent unwanted keyboard pop-up. |
 
 ---
 
-*This PRD was synthesized from: (1) Figma-aligned design prompt, (2) UX detail prompt, (3) full codebase inspection of `BookHuntBD-Frontend/` (globals.css, layout.tsx, page.tsx, Navbar, Footer, SearchFilters, ResultsTable, BookCard, SiteLogo, all hooks), and (4) `about.md` project documentation.*
+## 13. Theme System — Dark & Light
 
-*Last updated: 2026-10-24*
+### 13.1 Behaviour
+
+| Mode | Meaning |
+|------|---------|
+| **System** (default) | Follows `prefers-color-scheme`, updates live when the OS setting changes. |
+| **Light** | Forces light. |
+| **Dark** | Forces dark. |
+
+- Persisted in `localStorage` under `bookhuntbd-theme` (`"light" | "dark" | "system"`); every read/write wrapped in `try/catch`.
+- The **resolved** theme is written to `document.documentElement.dataset.theme` (`light` or `dark`) and `style.colorScheme`.
+- Changes sync across open tabs via the `storage` event.
+- `<meta name="theme-color">` is updated per resolved theme (light `--bg`, dark `--bg`) so mobile browser chrome matches.
+
+### 13.2 No flash of wrong theme
+
+Inject a tiny **blocking inline script** in `<head>` (from `theme-script.ts`) before first paint:
+
+```ts
+// theme-script.ts — injected via <script dangerouslySetInnerHTML> in layout.tsx <head>
+export const themeScript = `(function(){try{
+  var s=localStorage.getItem('bookhuntbd-theme')||'system';
+  var d=s==='dark'||(s==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);
+  var r=document.documentElement;
+  r.dataset.theme=d?'dark':'light'; r.style.colorScheme=d?'dark':'light';
+}catch(e){}})();`;
+```
+
+`<html lang="en" suppressHydrationWarning>` avoids hydration warnings because the attribute is set before React hydrates. `ThemeProvider` reads the stored preference in an effect, exposes `{ theme, resolvedTheme, setTheme }`, and listens to `matchMedia` changes while in System mode. If storage is unavailable, behave as System.
+
+### 13.3 `ThemeToggle`
+
+- Icon button (`Sun` / `Moon` per resolved theme) opening a 3-option menu (Light, Dark, System) — also available as an inline segmented control in the mobile sheet and footer.
+- `aria-label="Change theme"`; options are `role="menuitemradio"` with `aria-checked`; focus returns to the trigger on close.
+- On switch, briefly set a `data-theme-transition` attribute to cross-fade `background-color`/`color` (≤ 150 ms); skipped under `prefers-reduced-motion`. Never animate `all`.
+
+### 13.4 Component rules
+
+- Backgrounds/borders/text: tokens only.
+- Elevation: dark uses shadows + lighter surfaces; light uses soft shadows + 1px borders. Always use `var(--shadow-card)`.
+- `GlowBlob` opacity = `var(--glow-opacity)`; in light mode blobs are subtler and must not reduce text contrast.
+- Images: book covers are not inverted; add a 1px `var(--border)` outline so white covers don't vanish on light surfaces. Decorative SVGs use `currentColor`.
+- Gradient text/buttons keep the brand gradient in both themes (tokens differ slightly for contrast).
+- Inputs, scrollbars, and native controls follow `color-scheme`.
+- Skeleton shimmer uses `color-mix` of `--border` and `--card` so it is visible in both themes.
+- Admin and auth pages use the same tokens — no separate admin palette.
+
+### 13.5 Acceptance
+
+- Reload in each mode shows **no flash** of the other theme.
+- Switching System ↔ OS setting updates live.
+- Every page and component screenshot-checked in both themes at 375 and 1440; no unreadable text, invisible borders, or illegible disabled states.
+- Store pills, discount badges, best-price box, error/warning banners pass AA in both themes.
+
+---
+
+## 14. Responsive Design — All Devices
+
+### 14.1 Principles
+
+- **Mobile-first**: base styles target the smallest phone; enhance with `sm:` / `md:` / `lg:` / `xl:` / `2xl:`.
+- Context: many users are on mid-range Android phones and variable mobile networks. Design for that first; desktop is an enhancement.
+- Content reflows; it never requires horizontal scrolling (except deliberate carousels and wide admin tables inside their own scroll container).
+- Layout depends on **available width**, not device name; test on real devices where possible.
+
+### 14.2 Breakpoints
+
+| Name | Width | Typical devices | Notes |
+|------|-------|-----------------|-------|
+| base | 320–639px | small/large phones, foldable cover screens | Single column; bottom sheets; sticky compact toolbar |
+| `sm` | ≥ 640px | large phones landscape, small tablets portrait | 2-column grids start |
+| `md` | ≥ 768px | tablets | Desktop nav links appear; sidebar still a sheet on search |
+| `lg` | ≥ 1024px | small laptops, tablets landscape | Sidebar + results; 2-col hero; admin sidebar fixed |
+| `xl` | ≥ 1280px | laptops/desktops | Full layouts |
+| `2xl` | ≥ 1536px | large monitors | Content stays at `max-width: 1200px` (admin: 1440px), centered; no stretched lines |
+
+Also handle: landscape phones (short height — avoid fixed elements taller than ~25% of viewport), foldables (no layout dependence on fixed device widths), and zoom to 200%.
+
+### 14.3 Page behaviour by breakpoint
+
+| Area | Mobile (base) | Tablet (`md`) | Desktop (`lg+`) |
+|------|---------------|---------------|-----------------|
+| Navbar | Logo + theme + hamburger sheet | Logo + links + auth | Full nav, user chip |
+| Hero | Stacked: copy, search (56–64px), chips scroll, preview card hidden below `sm` or reduced | Stacked with larger type | Two columns 55/45, preview card shown |
+| Home grids | 1 col (why/how), 2 col (categories), swipe rows (authors/trending) | 2–3 cols | 3–4 cols |
+| Search layout | Sticky toolbar + **Filters** pill → bottom sheet; cards stacked | Same as mobile with wider cards | Sticky 264px sidebar + results |
+| BookCard | Cover 64×88 top-left; price chips wrap; best-price box full width; actions in one row | Cover 80×110; two-column inner layout | Full spec 6.7 |
+| ResultsTable | Becomes stacked cards (no horizontal scroll) | Compact table | Full table |
+| Pagination | Prev/Next + "Page X of Y" | Numbered (max 5) | Numbered with ellipsis |
+| Footer | Accordion/stacked columns | 2 columns | 4 columns |
+| Admin | Top bar + slide-over nav; tables → cards/rows with key fields; charts full width | Collapsible icon sidebar | Fixed sidebar 240px, multi-column dashboards |
+
+### 14.4 Rules
+
+- **Touch targets** ≥ 44×44px; spacing ≥ 8px between adjacent targets.
+- **Hover vs touch:** use `@media (hover: hover)` for hover lift; every hover reveal has a tap/focus alternative.
+- **Safe areas:** sticky/fixed bars add `env(safe-area-inset-top/bottom)` padding; set `viewport-fit=cover` via Next `viewport` export.
+- **Viewport units:** use `dvh` for full-height sheets (avoids mobile browser URL-bar jumps).
+- **Fluid type:** headings use `clamp()` (e.g. H1 `clamp(2.25rem, 5vw + 1rem, 3.75rem)`); body ≥ 16px (prevents iOS input zoom — inputs must be 16px+).
+- **Images:** `next/image` with explicit sizes and `sizes` attribute; covers lazy-loaded below the fold; reserve space to prevent CLS.
+- **Overflow:** long Bangla/English titles use `line-clamp` + `min-width: 0` on flex children; no text overflows its card.
+- **Orientation:** bottom sheets scroll internally and cap at `max-height: 85dvh`.
+- **Sticky stack:** Navbar (56px) + search toolbar are the only sticky elements; combined height ≤ 140px on mobile.
+
+### 14.5 Performance budgets (mobile, mid-range Android, 4G throttled)
+
+| Metric | Target |
+|--------|--------|
+| LCP (Home) | ≤ 2.5 s |
+| CLS | ≤ 0.1 |
+| INP | ≤ 200 ms |
+| Initial JS (Home, gzipped) | as small as practical; client islands lazy-loaded below the fold |
+| Search results first paint | skeleton ≤ 300 ms; results as fast as the API returns |
+
+- Honor `prefers-reduced-data`/`Save-Data` when available (skip non-essential cover prefetching).
+- Cached responses show immediately via TanStack Query while revalidating where appropriate.
+
+### 14.6 Test matrix (must pass before release)
+
+| Class | Viewports / devices | Browsers |
+|-------|--------------------|----------|
+| Small phone | 320×568, 360×640 | Chrome Android, Samsung Internet |
+| Phone | 375×812, 390×844, 412×915 | Safari iOS, Chrome Android |
+| Phone landscape | 812×375 | Safari iOS, Chrome Android |
+| Tablet | 768×1024, 1024×768 | Safari iPadOS, Chrome |
+| Laptop / desktop | 1280×800, 1440×900, 1920×1080 | Chrome, Firefox, Edge, Safari |
+| Zoom / text | 200% zoom; browser min font size raised | Chrome, Firefox |
+
+Each cell is tested in **light and dark**, with touch and keyboard. Record any intentionally unsupported combination in the PR.
+
+---
+
+## 15. Admin Dashboard
+
+### 15.1 Purpose & users
+
+Give the operator(s) one place to keep BookHuntBD healthy and useful: see usage, fix scraper problems, curate what visitors see, support users, and stay compliant. Not public; not indexed.
+
+| Role | Access |
+|------|--------|
+| `admin` | Everything, including destructive actions and settings |
+| `viewer` *(optional)* | Read-only on Overview, Scrapers, Analytics |
+| `user` | No access (redirected) |
+
+Roles come from the backend (`User.role`, see `backend-prd.md` §6). The first admin is bootstrapped server-side (env allow-list or seed script), never through the UI.
+
+### 15.2 Access control & security
+
+- Route group `/admin/*` with `layout.tsx` that: reads the session, redirects signed-out users to `/auth/login?next=/admin`, shows a **403** page to non-admins, and sets `robots: { index: false, follow: false }`.
+- **The server is the authority.** Every `/api/admin/*` call is checked by `requireRole`; UI guards only avoid showing broken screens.
+- Admin never appears in public nav/sitemap; only the dropdown for admins (§4.10).
+- Destructive actions (delete user, purge cache, disable store) use a `ConfirmDialog` that names the target and, for irreversible actions, requires typing a confirmation word.
+- All write actions return an audit entry; the UI links to it. No secrets (API keys, tokens) are ever displayed or logged in the UI.
+- Session expiry during admin work → preserve the page, show re-login dialog.
+
+### 15.3 Information architecture
+
+```
+/admin               Overview (KPIs, charts, recent problems)
+/admin/stores        Store registry: enable/disable, labels, brand color, affiliate params, timeouts
+/admin/scrapers      Scraper health per store, test-a-query tool, recent failures
+/admin/featured      Curate Trending (price drops / bestsellers / new arrivals), Popular authors, hero chips
+/admin/users         Search users, role, disable, delete (privacy request)
+/admin/alerts        All price alerts, status, delivery failures, bulk pause
+/admin/cache         Cache stats, purge by query/store/all, run cleanup now
+/admin/analytics     Top queries, zero-result queries, click-outs, funnel
+/admin/newsletter    Subscribers, export, digest preview
+/admin/audit-log     Immutable log of admin actions
+/admin/settings      Feature flags, maintenance banner, affiliate settings, limits (read-only where server-controlled)
+```
+
+### 15.4 Page specifications
+
+**Overview (`/admin`)**
+- KPI cards (24 h vs previous 24 h, delta arrow + text): searches, unique visitors*, click-outs, new users, active alerts, alerts emailed, cache hit rate, scraper success rate. *If not tracked, omit — no fake numbers.
+- Charts (inline SVG): searches over time (7/30 days toggle), click-outs by store (bar), scraper success by store (bar).
+- "Needs attention" list: stores `degraded/down`, failed email deliveries, queue backlog, zero-result spikes — each links to the relevant page.
+
+**Stores (`/admin/stores`)**
+- Table: store, enabled toggle, label, brand color, timeout (ms), priority, affiliate template, status badge, last success.
+- Edit in a side panel (dialog on mobile). Changes validated (color hex, timeout 1000–15000 ms, URL template placeholders). Disabling a store asks for confirmation and states the effect on search.
+- "Test search" runs one query against one store and shows parsed results + timing + raw error (no HTML dump).
+
+**Scrapers (`/admin/scrapers`)**
+- Per-store card: success rate (24 h/7 d), p50/p95 latency, last error message, last success, circuit-breaker state (closed/open/half-open).
+- Failure table (time, store, query, error type); filter by store/time; link to "Test search".
+
+**Featured (`/admin/featured`)**
+- Tabs: Price drops · Bestsellers · New arrivals · Popular authors · Hero chips.
+- Add by searching an existing listing/book (uses search API) or entering a curated entry; reorder (drag with keyboard alternative: move up/down buttons); pin/unpin; optional start/end dates; live preview matching the home card in both themes.
+- Publishing updates what `/api/trending`, `/api/authors/popular`, `/api/popular-searches` return. Empty curation → backend falls back to computed data.
+
+**Users (`/admin/users`)**
+- Searchable, paginated table: name, email (partially masked unless "reveal" is clicked, which is audit-logged), role, created, last active, wishlist/alert counts, status.
+- Actions: change role, disable/enable, delete account (cascade wishlist/alerts) with typed confirmation. Export of a single user's data (privacy request) as JSON.
+
+**Alerts (`/admin/alerts`)**
+- Table: user (masked), book, store, target, last known price, active, `notifiedAt`, last delivery status. Filters: active, notified, failed delivery, store.
+- Actions: pause/resume, delete, "re-send test email" to the owner (rate-limited).
+
+**Cache (`/admin/cache`)**
+- Stats: entries, size estimate, hit rate, oldest entry. Actions: purge by exact query, by store, expired-only (run cleanup now), **purge all** (typed confirmation).
+
+**Analytics (`/admin/analytics`)**
+- Top queries (7/30 days), **zero-result queries** (catalogue gaps), click-outs by store and by query, funnel: searches → click-outs → wishlist adds → alerts created. CSV export of the current table. Queries are shown without IP or user identifiers.
+
+**Newsletter (`/admin/newsletter`)**
+- Counts (pending/confirmed/unsubscribed), searchable list (masked), CSV export, preview of the next digest built from Featured + top price drops.
+
+**Audit log (`/admin/audit-log`)**
+- Read-only table: time, actor, action, target, summary, request id. Filter by actor/action/date. Never editable or deletable from the UI.
+
+**Settings (`/admin/settings`)**
+- Feature flags (e.g. enable newsletter, enable price history), **maintenance banner** text + on/off (shown on public site), affiliate configuration (per store, token masked), displayed limits (search rate limit, cache TTL — read-only if env-controlled).
+
+### 15.5 Components (`src/components/admin/`)
+
+`AdminShell`, `AdminSidebar`, `AdminTopbar` (theme toggle, user menu), `KpiCard`, `MiniLineChart`, `MiniBarChart` (inline SVG, with text alternative), `DataTable` (semantic table; sorting; pagination; row actions; **card layout below `md`**), `FilterBar`, `StatusBadge` (dot + text), `ConfirmDialog` (typed confirmation option), `SidePanelForm`, `EmptyState`, `ErrorState`, `SkeletonRow`, `ToastProvider` reuse (Sonner).
+
+### 15.6 Data & state
+
+- One TanStack Query hook per resource in `src/hooks/admin/` (`useAdminStats`, `useAdminStores`, `useAdminUsers`, …) with consistent query keys; mutations invalidate affected keys and show a toast with an audit-log link.
+- Server-side pagination, sorting, and filtering (`page`, `pageSize`, `sort`, `q`, filters) — never load whole tables.
+- URL holds table state (page, sort, filters) so views are shareable and survive refresh.
+- Optimistic updates only for low-risk toggles; everything else waits for the server.
+- Standard states for every page: loading skeleton, empty, error with retry, 401 (re-login), 403 (no access), 429 (retry-after).
+
+### 15.7 Responsive & theme
+
+- `lg+`: fixed 240px sidebar; content max 1440px; dashboards in 2–4 columns.
+- `md`: collapsed icon sidebar with tooltips.
+- Below `md`: top bar with menu button → slide-over nav; tables render as cards with 3–4 key fields and a "Details" action; charts full-width; side panels become full-height sheets.
+- Light and dark identical in structure; charts use tokens (`--primary`, `--success`, `--warning`, `--error`) and never rely on color alone (labels, patterns, or direct value labels).
+
+### 15.8 Acceptance criteria
+
+- Non-admin user cannot load any admin data (verified by calling `/api/admin/*` directly → 403).
+- All 11 pages implement loading, empty, error, and permission states.
+- Every destructive action has confirmation and produces an audit log entry visible in the UI.
+- Usable at 375px (no horizontal page scroll), keyboard-only navigable, passes axe checks in both themes.
+- No new runtime dependency added without approval (charts and tables are in-house).
+
+---
+
+## 16. Backend Dependencies
+
+The frontend features above depend on backend work defined in **`backend-prd.md`**. Each dependency is optional at runtime: the UI falls back as shown.
+
+| Frontend feature | Backend need (see `backend-prd.md`) | Fallback until shipped |
+|------------------|--------------------------------------|------------------------|
+| Role-based admin access | `User.role`, `requireRole`, admin bootstrap (§6, §9) | `/admin` shows 403 for everyone |
+| Admin pages | `/api/admin/*` (§5.4) | Admin shell shows "Backend not available" per page |
+| Failed-store details | `errors[]` additive field (§5.1) | Adapter reads `failed` |
+| Server-side filters (price/discount/stock) | New search params (§5.1) | `limit=50` + client filter/paginate (§6.12) |
+| Grouped results / ISBN | `groups[]`, `isbn`, `inStock` (§5.1, §7) | `normalizeKey()` heuristic |
+| Autocomplete | `GET /api/books/suggest` (§5.2) | No suggestions |
+| Price history | `GET /api/books/:id/history` + snapshots (§5.2, §6) | Button hidden |
+| Click-out tracking | `GET /api/out/:listingId` (§5.2) | Direct store link |
+| Live stats | `GET /api/stats` (§5.2) | `STATS_PLACEHOLDER` |
+| Trending / popular searches / authors | `GET /api/trending`, `/api/popular-searches`, `/api/authors/popular` (§5.2) | `TRENDING_SAMPLE`, static chips, section hidden |
+| Store status | `GET /api/stores/status` (§5.2) | Section hidden |
+| Newsletter | `POST /api/newsletter/subscribe` (+ confirm/unsubscribe) (§5.2) | Section hidden |
+| Maintenance banner | Public settings endpoint (§5.2) | No banner |
+
+Capability detection: a single `src/lib/adapters.ts` exports feature flags derived from a lightweight `GET /api/meta` (returns API version + enabled features); when it fails, all flags are `false` and the UI uses fallbacks.
+
+---

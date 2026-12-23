@@ -40,8 +40,8 @@ export function EmptyState({
       </p>
       <Link
         href={actionHref}
-        className="px-6 py-2.5 rounded-xl text-sm font-medium transition-opacity hover:opacity-90"
-        style={{ backgroundColor: "var(--color-primary)", color: "#fff" }}
+        className="inline-flex min-h-11 items-center justify-center px-6 py-2.5 rounded-xl text-sm font-medium transition-opacity hover:opacity-90"
+        style={{ backgroundColor: "var(--color-primary)", color: "var(--color-on-primary)" }}
       >
         {actionLabel}
       </Link>

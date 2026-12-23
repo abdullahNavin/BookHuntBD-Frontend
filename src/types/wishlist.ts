@@ -1,5 +1,6 @@
 export interface WishlistItem {
   id: string;
+  listingId?: string | null;
   title: string;
   author?: string;
   site?: string | null;
@@ -10,6 +11,7 @@ export interface WishlistItem {
 }
 
 export interface WishlistPayload {
+  listingId?: string;
   title: string;
   author?: string;
   site: string;

@@ -1,82 +1,133 @@
 @import "tailwindcss";
 
-/* ── Design tokens (PRD §3) ────────────────────────────────── */
 @theme {
-  /* Background */
-  --color-bg:        #0f0f0f;
-  --color-bg-card:   #1a1a1a;
-  --color-bg-muted:  #242424;
-
-  /* Border */
-  --color-border:    #2e2e2e;
-
-  /* Brand */
-  --color-primary:   #4f8ef7;
-  --color-success:   #22c55e;
-  --color-warning:   #f59e0b;
-  --color-danger:    #ef4444;
-
-  /* Text */
-  --color-text-primary:   #f5f5f5;
-  --color-text-secondary: #a3a3a3;
-  --color-text-muted:     #6b7280;
-
-  /* Typography */
-  --font-sans: "Inter", sans-serif;
-  --font-mono: "JetBrains Mono", monospace;
-
-  /* Radius */
-  --radius-xl: 12px;
-  --radius-lg: 8px;
-  --radius-md: 6px;
+  --color-bg: #f5f3ec;
+  --color-bg-card: #fffefa;
+  --color-bg-muted: #f0eee6;
+  --color-border: #e5e1d6;
+  --color-primary: #235b43;
+  --color-primary-hover: #20583f;
+  --color-primary-soft: #edf2e9;
+  --color-on-primary: #fffefa;
+  --color-success: #235b43;
+  --color-warning: #74501d;
+  --color-warning-soft: #f8f1e4;
+  --color-danger: #8f342e;
+  --color-danger-soft: #fbefec;
+  --color-text-primary: #202a24;
+  --color-text-secondary: #455149;
+  --color-text-muted: #4f5b52;
+  --font-sans: "Inter", "Segoe UI", "Noto Sans Bengali", "Nirmala UI", Vrinda, Arial, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+  --radius-xl: 1.25rem;
+  --radius-lg: 0.875rem;
+  --radius-md: 0.625rem;
 }
 
-/* ── Base ──────────────────────────────────────────────────── */
-*, *::before, *::after {
+[data-theme="dark"] {
+  color-scheme: dark;
+  --color-bg: #111915;
+  --color-bg-card: #1b2520;
+  --color-bg-muted: #26332c;
+  --color-border: #3a4a40;
+  --color-primary: #9bc9a9;
+  --color-primary-hover: #b2d9bd;
+  --color-primary-soft: #293d31;
+  --color-on-primary: #132218;
+  --color-success: #9bd3aa;
+  --color-warning: #e8c47e;
+  --color-warning-soft: #413722;
+  --color-danger: #f0a69d;
+  --color-danger-soft: #452b29;
+  --color-text-primary: #eff4ee;
+  --color-text-secondary: #c3d0c6;
+  --color-text-muted: #a6b5aa;
+}
+
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
 html {
-  color-scheme: dark;
   scroll-behavior: smooth;
+  background: var(--color-bg);
 }
 
 body {
-  background-color: var(--color-bg);
+  min-height: 100vh;
+  background:
+    radial-gradient(ellipse at 12% -8%, color-mix(in srgb, var(--color-primary) 14%, transparent), transparent 36rem),
+    var(--color-bg);
   color: var(--color-text-primary);
   font-family: var(--font-sans);
-  min-height: 100vh;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* ── Focus rings ───────────────────────────────────────────── */
-:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
+button,
+input,
+textarea,
+select {
+  font: inherit;
 }
 
-/* ── Scrollbar ─────────────────────────────────────────────── */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
 }
+
+::selection {
+  color: var(--color-on-primary);
+  background: var(--color-primary);
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 3px;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
 ::-webkit-scrollbar-track {
   background: var(--color-bg-muted);
 }
+
 ::-webkit-scrollbar-thumb {
-  background: var(--color-border);
-  border-radius: 3px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: var(--color-text-muted);
+  border: 2px solid var(--color-bg-muted);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-text-muted) 35%, var(--color-bg-muted));
 }
 
-/* ── Skeleton pulse animation ──────────────────────────────── */
-@keyframes pulse {
-  0%, 100% { opacity: 1; }
-  50%       { opacity: 0.4; }
+::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--color-text-muted) 52%, var(--color-bg-muted));
 }
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.48;
+  }
+}
+
 .animate-pulse {
   animation: pulse 1.8s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

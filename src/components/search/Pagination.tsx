@@ -38,7 +38,7 @@ export function Pagination({ currentPage, totalPages }: PaginationProps) {
           onClick={handlePrev}
           disabled={currentPage <= 1}
           aria-label="Previous page"
-          className="p-2 rounded-lg border flex items-center justify-center transition-colors hover:bg-white/10 disabled:opacity-40"
+          className="flex min-h-11 min-w-11 items-center justify-center rounded-lg border p-2 transition-colors hover:bg-[var(--color-bg-card)]/10 disabled:opacity-40"
           style={{ borderColor: "var(--color-border)", color: "var(--color-text-primary)", backgroundColor: "var(--color-bg-card)" }}
         >
           <ChevronLeft className="w-5 h-5" aria-hidden="true" />
@@ -48,7 +48,7 @@ export function Pagination({ currentPage, totalPages }: PaginationProps) {
           onClick={handleNext}
           disabled={currentPage >= totalPages}
           aria-label="Next page"
-          className="p-2 rounded-lg border flex items-center justify-center transition-colors hover:bg-white/10 disabled:opacity-40"
+          className="flex min-h-11 min-w-11 items-center justify-center rounded-lg border p-2 transition-colors hover:bg-[var(--color-bg-card)]/10 disabled:opacity-40"
           style={{ borderColor: "var(--color-border)", color: "var(--color-text-primary)", backgroundColor: "var(--color-bg-card)" }}
         >
           <ChevronRight className="w-5 h-5" aria-hidden="true" />

@@ -1,3 +1,5 @@
+import { formatTaka } from "@/lib/format";
+
 interface PriceBadgeProps {
   price?: number | null;
   oldPrice?: number | null;
@@ -22,14 +24,14 @@ export function PriceBadge({ price, oldPrice, discount }: PriceBadgeProps) {
         className="font-semibold text-base"
         style={{ color: "var(--color-text-primary)" }}
       >
-        ৳ {price.toLocaleString()}
+        {formatTaka(price)}
       </span>
       {oldPrice && oldPrice > price && (
         <span
           className="text-sm line-through"
           style={{ color: "var(--color-text-muted)" }}
         >
-          ৳ {oldPrice.toLocaleString()}
+          {formatTaka(oldPrice)}
         </span>
       )}
       {discount != null && discount > 0 && (

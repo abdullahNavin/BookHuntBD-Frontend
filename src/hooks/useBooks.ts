@@ -25,7 +25,7 @@ export function useBooks(query: string, filters: BookFilters) {
         .get<SearchResponse>("/api/books/search", { params })
         .then((r) => r.data);
     },
-    enabled: query.length > 0,
+    enabled: query.trim().length > 0,
     staleTime: 1000 * 60 * 5, // 5 min — backend caches for 24h
     placeholderData: keepPreviousData, // no flicker on filter change
   });

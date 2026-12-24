@@ -67,7 +67,17 @@ export function useFilters() {
     router.replace(`?${next.toString()}`);
   };
 
-  const setFilter = (key: string, value: string) => setFilters({ [key]: value } as Partial<Omit<Filters, "page">>);
+  const setFilter = (key: string, value: string) => {
+    if (key === "page") {
+      const parsed = Number(value);
+      const safePage = Number.isSafeInteger(parsed) && parsed > 0 ? parsed : 1;
+      const next = new URLSearchParams(params.toString());
+      next.set("page", String(safePage));
+      router.replace(`?${next.toString()}`);
+      return;
+    }
+    setFilters({ [key]: value } as Partial<Omit<Filters, "page">>);
+  };
 
   const clearFilters = () => {
     const query = params.get("query") ?? "";

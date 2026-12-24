@@ -173,7 +173,7 @@ export function SearchBar({
                 inputRef.current?.focus();
                 if (pathname === "/search") router.replace("/search");
               }}
-              className="absolute right-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg transition-opacity hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1"
+              className="absolute right-1 top-1/2 flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg transition-opacity hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1"
               style={{ color: "var(--color-text-muted)" }}
             >
               <X className="w-4 h-4" aria-hidden="true" />
@@ -185,7 +185,7 @@ export function SearchBar({
         <button
           type="submit"
           disabled={!value.trim()}
-          className="min-h-11 px-3 py-3 rounded-xl text-sm font-medium transition-opacity hover:opacity-90 disabled:opacity-50 sm:px-6"
+          className="min-h-11 cursor-pointer px-3 py-3 rounded-xl text-sm font-medium transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 sm:px-6"
           style={{ backgroundColor: "var(--color-primary)", color: "var(--color-on-primary)" }}
         >
           Search

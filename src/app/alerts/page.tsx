@@ -41,7 +41,7 @@ export default function AlertsPage() {
           <div>
             <h1 className="text-2xl font-bold" style={{ color: "var(--color-text-primary)" }}>Price Alerts</h1>
             <p className="text-sm mt-1" style={{ color: "var(--color-text-secondary)" }}>
-              Manage notifications for book price drops.
+              Manage book-level price drop notifications across all enabled bookshops. Alerts expire automatically after 2 years.
             </p>
           </div>
         </div>

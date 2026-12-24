@@ -38,11 +38,15 @@ export function Footer() {
         <p className="text-xs text-center">
           &copy; {year} BookHuntBD. Made for curious readers in Bangladesh.
         </p>
-        <div className="flex gap-4 text-xs">
+        <div className="flex flex-wrap items-center justify-center gap-4 text-xs">
           <button type="button" onClick={toggleTheme} aria-label={isHydrated ? `Switch to ${theme === "dark" ? "light" : "dark"} theme` : "Change color theme"} aria-pressed={isHydrated ? theme === "dark" : undefined} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-card)] text-[var(--color-text-secondary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 min-[360px]:hidden">
             {!isHydrated || theme === "dark" ? <Sun className="h-4 w-4" aria-hidden="true" /> : <Moon className="h-4 w-4" aria-hidden="true" />}
           </button>
           <Link href="/" className="hover:opacity-80 transition-opacity">Home</Link>
+          <Link href="/about" className="hover:opacity-80 transition-opacity">About</Link>
+          <Link href="/contact" className="hover:opacity-80 transition-opacity">Contact</Link>
+          <Link href="/terms" className="hover:opacity-80 transition-opacity">Terms</Link>
+          <Link href="/privacy" className="hover:opacity-80 transition-opacity">Privacy</Link>
           {!isPending &&
             (session ? (
               <>

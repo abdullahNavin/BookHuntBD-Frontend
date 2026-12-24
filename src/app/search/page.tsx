@@ -1,17 +1,19 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { SearchBar } from "@/components/search/SearchBar";
 import { SearchFilters } from "@/components/search/SearchFilters";
-import { ResultsTable } from "@/components/search/ResultsTable";
-import { ResultsGrid } from "@/components/search/ResultsGrid";
+import { SearchToolbar } from "@/components/search/SearchToolbar";
+import { GroupedBookCard } from "@/components/search/GroupedBookCard";
 import { Pagination } from "@/components/search/Pagination";
 import { NoResults } from "@/components/search/NoResults";
+import { SponsorBanner } from "@/components/shared/SponsorBanner";
 import { ErrorMessage } from "@/components/shared/ErrorMessage";
-import { SkeletonCard, SkeletonRow } from "@/components/shared/SkeletonCard";
+import { SkeletonCard } from "@/components/shared/SkeletonCard";
 import { useBooks } from "@/hooks/useBooks";
 import { useApiCapabilities } from "@/hooks/useApiCapabilities";
+import { usePromotions } from "@/hooks/usePromotions";
 import { useFilters } from "@/hooks/useFilters";
 import { useWishlist, useAddToWishlist, useRemoveFromWishlist } from "@/hooks/useWishlist";
 import { CreateAlertDialog } from "@/components/alerts/CreateAlertDialog";
@@ -20,6 +22,7 @@ import { formatCheckedAt } from "@/lib/format";
 import { getUserFacingError } from "@/lib/error-message";
 import { getContentLanguage } from "@/lib/content-language";
 import { getSiteLabel } from "@/components/shared/SiteLogo";
+import { groupBookOffers } from "@/lib/group-offers";
 import { BookOpen, Info } from "lucide-react";
 import { toast } from "sonner";
 import type { BookResult } from "@/types/book";
@@ -31,9 +34,10 @@ interface PendingBookAction {
 }
 
 function SearchPageContent() {
-  const { filters, setFilter } = useFilters();
+  const { filters, setFilter, clearFilters } = useFilters();
   const searchParams = useSearchParams();
   const router = useRouter();
+  const resultsHeadingRef = useRef<HTMLHeadingElement>(null);
   const query = (searchParams.get("query") || "").trim();
   const queryString = searchParams.toString();
   const returnTo = queryString ? `/search?${queryString}` : "/search";
@@ -41,6 +45,8 @@ function SearchPageContent() {
   const { data, isLoading, isFetching, isPlaceholderData, error, refetch } = useBooks(query, filters);
   const { data: wishlist = [] } = useWishlist();
   const { data: apiMetadata } = useApiCapabilities();
+  const { data: promotions } = usePromotions();
+
   const enabledSites = new Set(apiMetadata?.stores?.filter((store) => store.enabled).map((store) => store.site) ?? []);
   const searchedStoreCount = apiMetadata
     ? filters.site
@@ -55,9 +61,18 @@ function SearchPageContent() {
   const [selectedBook, setSelectedBook] = useState<BookResult | null>(null);
 
   const needsNewQuery = Boolean(data && data.query !== query.trim().toLowerCase());
-  const showLoading = Boolean(query) && (isLoading || isPlaceholderData);
-  const readyData = needsNewQuery || isPlaceholderData ? undefined : data;
-  const searchedStoreLabel = showLoading ? "Checking" : readyData ? "Across" : "Search unavailable";
+  const showLoading = Boolean(query) && (isLoading || (isPlaceholderData && needsNewQuery));
+  const readyData = needsNewQuery ? undefined : data;
+  const isUpdating = Boolean(query) && isFetching && !showLoading && Boolean(readyData);
+
+  const hasActiveFilters = Boolean(
+    filters.site || filters.minPrice || filters.maxPrice || filters.minDiscount || filters.stock
+  );
+
+  const groupedBooks = useMemo(
+    () => (readyData?.results ? groupBookOffers(readyData.results) : []),
+    [readyData]
+  );
 
   useEffect(() => {
     if (!data || needsNewQuery || isFetching) return;
@@ -164,7 +179,6 @@ function SearchPageContent() {
           author: matchingBook.author,
         });
       } else {
-        // This intent comes from sessionStorage after auth, once its listing is available.
         // eslint-disable-next-line react-hooks/set-state-in-effect
         setSelectedBook(matchingBook);
         setAlertOpen(true);
@@ -174,40 +188,70 @@ function SearchPageContent() {
     }
   }, [isSessionPending, session, readyData, isFetching, returnTo, addWishlist]);
 
+  const statusAnnouncement = showLoading
+    ? `Searching bookshops for ${query}`
+    : isUpdating
+      ? "Updating search results"
+      : readyData
+        ? `${readyData.total} ${readyData.total === 1 ? "listing" : "listings"} found for ${query}`
+        : "";
+
+  const totalStoresCount = apiMetadata?.stores?.length ?? 9;
+  const allStoresFailed = Boolean(readyData && readyData.results.length === 0 && readyData.failed.length >= totalStoresCount);
+  const partialFailures = readyData?.failed.filter((site) => enabledSites.size === 0 || enabledSites.has(site)) ?? [];
+
   return (
-    <div className="mx-auto max-w-7xl px-4 pb-14 pt-6 sm:px-6 lg:px-8 lg:pt-9">
-      <div className="mb-6 rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)]/85 p-2 shadow-[0_12px_34px_-28px_rgba(32,42,36,0.4)] sm:mb-8 sm:p-2.5">
-        <SearchBar defaultValue={query} isFetching={isFetching} />
+    <div className="mx-auto max-w-7xl px-4 pb-14 pt-4 sm:px-6 lg:px-8 lg:pt-6">
+      {/* Single aria-live status region */}
+      <div className="sr-only" role="status" aria-live="polite">
+        {statusAnnouncement}
       </div>
 
-      <div className="mb-5 flex items-end justify-between gap-4">
+      {/* Sticky search bar only */}
+      <div className="sticky top-[4.25rem] z-30 -mx-4 mb-5 border-b border-[var(--color-border)]/70 bg-[var(--color-bg)]/95 px-4 py-3 backdrop-blur-md sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
+        <div className="mx-auto max-w-7xl rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)] p-2 shadow-[0_12px_34px_-28px_rgba(32,42,36,0.4)]">
+          <SearchBar defaultValue={query} isFetching={isFetching} />
+        </div>
+      </div>
+
+      {/* Summary scrolls away */}
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--color-text-secondary)]">Bookshop search</p>
-          <h1 className="mt-1 break-words text-xl font-semibold tracking-tight text-[var(--color-text-primary)] sm:text-2xl">
-            {query ? <>Results for <span lang={getContentLanguage(query)} className="font-serif font-normal italic text-[var(--color-primary)]">“{query}”</span></> : "Find your next read"}
+          <h1
+            ref={resultsHeadingRef}
+            tabIndex={-1}
+            className="mt-1 break-words text-xl font-semibold tracking-tight text-[var(--color-text-primary)] outline-none sm:text-2xl"
+          >
+            {query ? (
+              <>
+                Results for{" "}
+                <span lang={getContentLanguage(query)} className="font-serif font-normal italic text-[var(--color-primary)]">
+                  “{query}”
+                </span>
+              </>
+            ) : (
+              "Find your next read"
+            )}
           </h1>
         </div>
-        {query && searchedStoreCount !== null && <span className="hidden rounded-full border border-[var(--color-border)] bg-[var(--color-bg-card)]/70 px-3 py-1.5 text-xs font-medium text-[var(--color-text-secondary)] sm:inline-flex">{searchedStoreLabel} {searchedStoreCount} {searchedStoreCount === 1 ? "bookshop" : "bookshops"}</span>}
+        {query && searchedStoreCount !== null && (
+          <span className="hidden rounded-full border border-[var(--color-border)] bg-[var(--color-bg-card)]/70 px-3 py-1.5 text-xs font-medium text-[var(--color-text-secondary)] sm:inline-flex">
+            {showLoading ? "Checking" : readyData ? "Across" : "Search"} {searchedStoreCount}{" "}
+            {searchedStoreCount === 1 ? "bookshop" : "bookshops"}
+          </span>
+        )}
       </div>
-
-      {isFetching && query && !showLoading && (
-        <p className="mb-4 text-xs font-medium text-[var(--color-text-secondary)]" role="status" aria-live="polite">Refreshing store listings…</p>
-      )}
 
       <div className="flex flex-col items-start gap-5 md:flex-row md:gap-7">
         <SearchFilters />
 
-        <div className="min-w-0 w-full flex-1">
+        <div className="min-w-0 w-full flex-1 space-y-4">
           {!query && !isLoading && !readyData && (
             <section
               aria-labelledby="search-welcome-title"
               className="relative isolate min-h-[17rem] overflow-hidden rounded-[1.75rem] border border-[var(--color-border)] bg-[radial-gradient(ellipse_at_92%_10%,color-mix(in_srgb,var(--color-primary)_16%,transparent),transparent_34%),linear-gradient(135deg,var(--color-bg-card)_0%,var(--color-bg-muted)_100%)] p-6 shadow-[0_18px_50px_-42px_rgba(32,42,36,0.55)] sm:p-9"
             >
-              <div className="pointer-events-none absolute -right-10 -top-12 -z-10 h-44 w-44 rounded-full border border-[var(--color-border)]/70 sm:right-8 sm:top-6 sm:h-52 sm:w-52" aria-hidden="true" />
-              <div className="pointer-events-none absolute right-5 top-8 -z-10 hidden h-24 w-24 rotate-6 items-center justify-center rounded-[1.75rem] border border-[var(--color-border)] bg-[var(--color-primary-soft)]/75 text-[var(--color-primary)] shadow-[0_18px_38px_-24px_rgba(39,104,79,0.6)] sm:flex" aria-hidden="true">
-                <BookOpen className="h-10 w-10" strokeWidth={1.35} />
-              </div>
-
               <div className="relative max-w-2xl">
                 <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-[var(--color-border)] bg-[var(--color-bg-card)] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.13em] text-[var(--color-primary)]">
                   <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
@@ -229,7 +273,7 @@ function SearchPageContent() {
                         type="button"
                         aria-label={`Search for ${example}`}
                         onClick={() => router.push(`/search?query=${encodeURIComponent(example)}`)}
-                        className="min-h-11 rounded-full border border-[var(--color-border)] bg-[var(--color-bg-card)] px-3.5 py-2 text-sm font-medium text-[var(--color-primary)] shadow-sm transition hover:-translate-y-0.5 hover:border-[var(--color-border)] hover:bg-[var(--color-bg-card)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)]"
+                        className="min-h-11 rounded-full border border-[var(--color-border)] bg-[var(--color-bg-card)] px-3.5 py-2 text-sm font-medium text-[var(--color-primary)] shadow-sm transition hover:-translate-y-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)]"
                       >
                         {example}
                       </button>
@@ -241,90 +285,109 @@ function SearchPageContent() {
           )}
 
           {showLoading && (
-            <>
-              <div className="mb-4 hidden overflow-hidden rounded-2xl border 2xl:block" style={{ borderColor: "var(--color-border)" }}>
-                <table className="w-full"><tbody>{Array.from({ length: 6 }).map((_, index) => <SkeletonRow key={index} />)}</tbody></table>
-              </div>
-              <div className="grid grid-cols-1 gap-4 min-[1024px]:grid-cols-2 2xl:hidden">
-                {Array.from({ length: 4 }).map((_, index) => <SkeletonCard key={index} />)}
-              </div>
-              <p className="mt-4 text-center text-sm text-[var(--color-text-secondary)]" role="status" aria-live="polite">Checking bookshops for “{query}”…</p>
-            </>
+            <div className="space-y-4">
+              {Array.from({ length: 4 }).map((_, index) => (
+                <SkeletonCard key={index} />
+              ))}
+            </div>
           )}
 
           {error && !showLoading && readyData && (
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--color-warning-soft)] bg-[var(--color-warning-soft)] px-4 py-3 text-sm text-[var(--color-warning)]" role="status">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--color-warning-soft)] bg-[var(--color-warning-soft)] px-4 py-3 text-sm text-[var(--color-warning)]">
               <span>Refresh failed. Showing prices checked {formatCheckedAt(readyData.fetchedAt)}.</span>
-              <button type="button" onClick={() => refetch()} className="inline-flex min-h-11 items-center rounded-lg px-2.5 py-1 font-semibold underline underline-offset-2">Try again</button>
+              <button type="button" onClick={() => refetch()} className="inline-flex min-h-11 items-center rounded-lg px-2.5 py-1 font-semibold underline underline-offset-2">
+                Try again
+              </button>
             </div>
           )}
-          {error && !showLoading && !readyData && <ErrorMessage message={getUserFacingError(error, "We couldn’t load these listings.")} onRetry={() => refetch()} />}
+          {error && !showLoading && !readyData && (
+            <ErrorMessage message={getUserFacingError(error, "We couldn’t load these listings.")} onRetry={() => refetch()} />
+          )}
 
-          {readyData && readyData.failed.length > 0 && (
-            <div className="mb-4 flex items-start gap-2.5 rounded-xl border border-[var(--color-warning-soft)] bg-[var(--color-warning-soft)] px-4 py-3 text-sm text-[var(--color-warning)]" role="status">
-              <span aria-hidden="true">ⓘ</span>
-              <p>Some bookshops could not be checked: {readyData.failed.map(getSiteLabel).join(", ")}. Prices from the other stores are shown below.</p>
+          {readyData && partialFailures.length > 0 && readyData.results.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--color-warning-soft)] bg-[var(--color-warning-soft)] px-4 py-3 text-sm text-[var(--color-warning)]">
+              <p>
+                Some bookshops could not be checked: <strong>{partialFailures.map(getSiteLabel).join(", ")}</strong>. Showing available results from other stores.
+              </p>
+              <button
+                type="button"
+                onClick={() => refetch()}
+                className="min-h-9 rounded-lg px-2.5 text-xs font-semibold underline underline-offset-2"
+              >
+                Retry
+              </button>
             </div>
           )}
 
-              {readyData && readyData.results.length > 0 && (
-                <aside className="mb-4 flex items-start gap-2.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-primary-soft)] px-4 py-3 text-sm text-[var(--color-text-secondary)]" aria-label="Book listing comparison note">
-                  <Info className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-primary)]" aria-hidden="true" />
-                  <p>Listings may be different editions or formats. Check the ISBN and book details on the retailer’s page before buying.</p>
-                </aside>
-              )}
-
-          {readyData && readyData.results.length === 0 && (
-            <NoResults query={query} unavailable={readyData.failed.length >= 9} onRetry={readyData.failed.length > 0 ? () => refetch() : undefined} />
+          {readyData && !showLoading && (
+            <SearchToolbar total={readyData.total} isUpdating={isUpdating} />
           )}
 
-          {readyData && readyData.results.length > 0 && (
+          {readyData && readyData.results.length === 0 && !showLoading && (
+            <NoResults
+              query={query}
+              variant={allStoresFailed ? "all_failed" : hasActiveFilters ? "filtered_out" : "no_matches"}
+              onRetry={allStoresFailed || partialFailures.length > 0 ? () => refetch() : undefined}
+              onClearFilters={hasActiveFilters ? clearFilters : undefined}
+            />
+          )}
+
+          {readyData && readyData.results.length > 0 && !showLoading && (
             <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-card)] px-4 py-3 text-sm">
-                <p className="text-[var(--color-text-secondary)]">
-                  <strong className="text-[var(--color-text-primary)]">{readyData.total}</strong> {readyData.total === 1 ? "listing" : "listings"} found
-                  <span aria-hidden="true" className="mx-2 text-[var(--color-text-muted)]">·</span>
-                  <span className="text-xs">Prices checked {formatCheckedAt(readyData.fetchedAt)}</span>
+              <aside
+                className="flex items-start gap-2.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-primary-soft)] px-4 py-3 text-xs text-[var(--color-text-secondary)] sm:text-sm"
+                aria-label="Pricing and edition note"
+              >
+                <Info className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-primary)]" aria-hidden="true" />
+                <p>
+                  Prices exclude delivery charges. Verify final total, stock, and edition details on the retailer’s page.
+                  {readyData.results.some((book) => book.affiliateLink) && " Some store links may earn BookHuntBD a commission."}
                 </p>
-                <span className="text-xs font-medium text-[var(--color-text-secondary)]">Sorted by {filters.sort === "price_desc" ? "highest price" : filters.sort === "discount_desc" ? "largest discount" : filters.sort === "site_asc" ? "bookshop" : "lowest price"}</span>
+              </aside>
+
+              <div className="space-y-4">
+                {groupedBooks.map((group) => (
+                  <GroupedBookCard
+                    key={group.groupKey}
+                    group={group}
+                    isWishlisted={wishlist.some((item) => item.link === group.primaryBook.link)}
+                    onWishlistToggle={handleWishlistToggle}
+                    onAddAlert={handleAddAlert}
+                    clickOutsEnabled={clickOutsEnabled}
+                  />
+                ))}
               </div>
-              {readyData.results.some((book) => book.affiliateLink) && (
-                <p className="px-1 text-xs leading-5 text-[var(--color-text-secondary)]">
-                  Some store links may earn BookHuntBD a commission. Retailer prices, stock, and delivery fees can change.
-                </p>
-              )}
 
-              <ResultsTable
-                results={readyData.results}
-                wishlist={wishlist}
-                onWishlistToggle={handleWishlistToggle}
-                onAddAlert={handleAddAlert}
-                clickOutsEnabled={clickOutsEnabled}
-                startIndex={(readyData.page - 1) * readyData.limit}
+              <Pagination
+                currentPage={readyData.page}
+                totalPages={readyData.totalPages}
+                onPageChange={() => {
+                  resultsHeadingRef.current?.focus();
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
               />
-
-              <ResultsGrid
-                results={readyData.results}
-                wishlist={wishlist}
-                onWishlistToggle={handleWishlistToggle}
-                onAddAlert={handleAddAlert}
-                clickOutsEnabled={clickOutsEnabled}
-              />
-
-              {readyData.totalPages > 1 && <Pagination currentPage={readyData.page} totalPages={readyData.totalPages} />}
             </div>
           )}
+
+          {/* Bottom Sponsor Banner */}
+          <SponsorBanner banner={promotions?.searchSponsorBanner} className="mt-6" />
         </div>
       </div>
 
-      {selectedBook && <CreateAlertDialog book={selectedBook} open={alertOpen} onOpenChange={setAlertOpen} />}
+      {selectedBook && (
+        <CreateAlertDialog
+          book={selectedBook}
+          open={alertOpen}
+          onOpenChange={setAlertOpen}
+        />
+      )}
     </div>
   );
 }
 
 export default function SearchPage() {
   return (
-    <Suspense fallback={<div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8"><div className="mb-6 h-14 animate-pulse rounded-2xl bg-[var(--color-bg-muted)]" /><div className="h-[34rem] animate-pulse rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)]" /></div>}>
+    <Suspense fallback={<div className="mx-auto max-w-7xl px-4 py-12"><SkeletonCard /></div>}>
       <SearchPageContent />
     </Suspense>
   );

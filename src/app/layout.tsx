@@ -5,6 +5,7 @@ import { Providers } from "@/lib/providers";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { MaintenanceNotice } from "@/components/layout/MaintenanceNotice";
+import { EntryModal } from "@/components/layout/EntryModal";
 
 export const metadata: Metadata = {
   title: {
@@ -39,6 +40,7 @@ export default function RootLayout({
             <Navbar />
           </Suspense>
           <main id="main-content" tabIndex={-1} className="flex-1 scroll-mt-20 outline-none">{children}</main>
+          <EntryModal />
           <Suspense fallback={<div className="h-20 border-t border-[var(--color-border)] bg-[var(--color-bg-card)]" aria-hidden="true" />}>
             <Footer />
           </Suspense>

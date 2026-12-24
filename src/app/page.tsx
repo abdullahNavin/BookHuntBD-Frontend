@@ -3,14 +3,17 @@ import Link from "next/link";
 import { SearchBar } from "@/components/search/SearchBar";
 import { SupportedStores } from "@/components/home/SupportedStores";
 import { PriceDrops } from "@/components/home/PriceDrops";
-import { ArrowDownRight, ArrowRight, BadgeCheck, Bell, BookOpen, ChevronDown, Heart, PackageCheck, Sparkles, Truck } from "lucide-react";
+import { DiscoverBooks } from "@/components/home/DiscoverBooks";
+import { HomeSponsorBanner } from "@/components/home/HomeSponsorBanner";
+import { PromoPlacement } from "@/components/home/PromoPlacement";
+import { ArrowDownRight, ArrowRight, Bell, BookOpen, ChevronDown, MailCheck, Store, Sparkles, Tag } from "lucide-react";
 
 const steps = [
   {
     number: "01",
     icon: BookOpen,
     title: "Find your book",
-    description: "Search by title, author, or publisher. We check the bookshops for you.",
+    description: "Search by title, author, or publisher. We check participating bookshops for you.",
   },
   {
     number: "02",
@@ -22,25 +25,34 @@ const steps = [
     number: "03",
     icon: Bell,
     title: "Catch a better price",
-    description: "Save a listing or set a target and we’ll email you when it’s reached.",
+    description: "Set one target price for a book and we’ll email you when any enabled shop reaches it.",
   },
 ];
 
-const purchaseChecks = [
+const alertWorkflowSteps = [
   {
-    icon: BadgeCheck,
-    title: "Match the edition",
-    description: "Search results can include different editions. Confirm the author, format, and ISBN on the bookshop’s page.",
+    step: "1",
+    icon: BookOpen,
+    title: "Find a book",
+    description: "Search for the book you want to track across participating Bangladeshi bookshops.",
   },
   {
-    icon: PackageCheck,
-    title: "Check availability",
-    description: "Retailer stock can change. Check that the book is still available before you place an order.",
+    step: "2",
+    icon: Tag,
+    title: "Set your target price",
+    description: "Enter the maximum price in ৳ you are willing to pay. No need to pick a single shop.",
   },
   {
-    icon: Truck,
-    title: "Review delivery cost",
-    description: "Delivery charges depend on the shop and destination, so check the final total at checkout.",
+    step: "3",
+    icon: Store,
+    title: "We check enabled retailers",
+    description: "Our background monitor checks enabled retailers periodically (every 6 hours).",
+  },
+  {
+    step: "4",
+    icon: MailCheck,
+    title: "Get an email alert",
+    description: "If any enabled retailer lists the book at or below your target, we email you with the link.",
   },
 ];
 
@@ -59,14 +71,14 @@ const faqs = [
   },
   {
     question: "How do price alerts work?",
-    answer: "Choose a retailer listing and set a target price. We check the listing periodically and email you when it reaches your target. Each alert is one-time, and you can re-arm it later.",
+    answer: "Set one target price for a book. We check all enabled retailers every 6 hours and email you if any of them list it at or below your target. Each alert notifies once (and you can re-arm it anytime) and expires automatically after 2 years.",
   },
 ];
 
 export default function HomePage() {
   return (
     <div className="mx-auto w-full max-w-7xl px-4 pb-16 pt-5 sm:px-6 lg:px-8 lg:pt-8">
-      <section className="relative isolate overflow-hidden rounded-[2rem] border border-[var(--color-border)] bg-[var(--color-bg-muted)] shadow-[0_24px_70px_-42px_rgba(34,56,42,0.32)] sm:min-h-[530px]">
+      <section className="relative isolate overflow-hidden rounded-[2rem] border border-[var(--color-border)] bg-[var(--color-bg-muted)] shadow-[0_24px_70px_-42px_rgba(34,56,42,0.32)] sm:min-h-[500px]">
         <div className="absolute inset-y-0 right-0 -z-10 hidden w-[66%] sm:block">
           <Image
             src="/images/hero-books.png"
@@ -80,23 +92,23 @@ export default function HomePage() {
           <div className="absolute inset-0 bg-gradient-to-t from-[var(--color-bg-muted)]/45 via-transparent to-[var(--color-bg-muted)]/15" />
         </div>
 
-        <div className="relative max-w-3xl px-6 py-12 sm:px-10 sm:py-16 lg:px-14 lg:py-[4.5rem]">
-          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[var(--color-border)] bg-[var(--color-bg-card)] px-3.5 py-2 text-xs font-semibold tracking-wide text-[var(--color-primary)] shadow-sm backdrop-blur-sm">
+        <div className="relative max-w-3xl px-5 py-10 sm:px-10 sm:py-16 lg:px-14 lg:py-[4.5rem]">
+          <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-[var(--color-border)] bg-[var(--color-bg-card)] px-3.5 py-2 text-xs font-semibold tracking-wide text-[var(--color-primary)] shadow-sm backdrop-blur-sm">
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
             MADE FOR READERS IN BANGLADESH
           </div>
 
-          <h1 className="max-w-2xl text-[clamp(2.25rem,10vw,2.7rem)] font-semibold leading-[1.04] tracking-[-0.055em] text-[var(--color-text-primary)] sm:text-6xl lg:text-[4.4rem]">
+          <h1 className="max-w-2xl text-[clamp(2rem,8.5vw,2.7rem)] font-semibold leading-[1.06] tracking-[-0.045em] text-[var(--color-text-primary)] sm:text-6xl lg:text-[4.4rem]">
             The right book.
             <br />
             <span className="font-serif font-normal italic text-[var(--color-primary)]">A better price.</span>
           </h1>
 
-          <p className="mt-5 max-w-xl text-base leading-7 text-[var(--color-text-secondary)] sm:text-lg">
-            Search participating Bangladeshi bookshops in one place. Compare current listings, keep your favourites close, and know when a tracked price reaches your target.
+          <p className="mt-4 max-w-xl text-sm leading-6 text-[var(--color-text-secondary)] sm:mt-5 sm:text-lg sm:leading-7">
+            Search participating Bangladeshi bookshops in one place. Compare current listings, keep your favourites close, and get notified when a book reaches your target price.
           </p>
 
-          <div className="mt-8 max-w-2xl rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)] p-2 shadow-[0_18px_50px_-28px_rgba(34,56,42,0.5)] backdrop-blur-md sm:p-2.5">
+          <div className="mt-7 max-w-2xl rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)] p-2 shadow-[0_18px_50px_-28px_rgba(34,56,42,0.5)] backdrop-blur-md sm:mt-8 sm:p-2.5">
             <SearchBar />
           </div>
 
@@ -109,20 +121,15 @@ export default function HomePage() {
             <span>No cost to search</span>
           </div>
         </div>
-
-        <div className="absolute bottom-6 right-7 hidden items-center gap-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)] px-4 py-3 shadow-lg backdrop-blur-md lg:flex">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--color-primary-soft)] text-[var(--color-primary)]">
-            <Heart className="h-5 w-5" fill="currentColor" aria-hidden="true" />
-          </div>
-          <div>
-            <p className="text-xs font-medium text-[var(--color-text-secondary)]">Your next read</p>
-            <p className="text-sm font-semibold text-[var(--color-text-primary)]">Closer than you think.</p>
-          </div>
-          <ArrowRight className="ml-2 h-4 w-4 text-[var(--color-primary)]" aria-hidden="true" />
-        </div>
       </section>
 
+      <HomeSponsorBanner />
+
+      <DiscoverBooks />
+
       <PriceDrops />
+
+      <PromoPlacement />
 
       <section className="mx-auto mt-14 max-w-5xl px-1 sm:mt-20" aria-labelledby="how-it-works">
         <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
@@ -157,30 +164,33 @@ export default function HomePage() {
         <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="max-w-xs">
             <h2 id="supported-stores" className="text-sm font-semibold text-[var(--color-text-secondary)]">Participating bookshops</h2>
-            <p className="mt-1 text-xs leading-5 text-[var(--color-text-secondary)]">Availability can change. We show which bookshops are currently enabled.</p>
+            <p className="mt-1 text-xs leading-5 text-[var(--color-text-secondary)]">Availability reflects enabled integrations in real time.</p>
           </div>
           <SupportedStores />
         </div>
       </section>
 
-      <section className="mx-auto mt-16 max-w-5xl sm:mt-20" aria-labelledby="purchase-checks">
+      <section className="mx-auto mt-16 max-w-5xl sm:mt-20" aria-labelledby="how-alerts-work">
         <div className="rounded-[1.75rem] border border-[var(--color-border)] bg-[linear-gradient(135deg,var(--color-primary-soft)_0%,var(--color-bg-card)_58%,var(--color-bg-card)_100%)] p-6 sm:p-9">
           <div className="max-w-2xl">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--color-primary)]">Before you buy</p>
-            <h2 id="purchase-checks" className="mt-2 text-2xl font-semibold tracking-tight text-[var(--color-text-primary)] sm:text-3xl">
-              Compare the listing. Confirm the details.
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--color-primary)]">How price alerts work</p>
+            <h2 id="how-alerts-work" className="mt-2 text-2xl font-semibold tracking-tight text-[var(--color-text-primary)] sm:text-3xl">
+              One alert. Every enabled bookshop.
             </h2>
             <p className="mt-3 text-sm leading-6 text-[var(--color-text-secondary)] sm:text-base">
-              BookHuntBD helps you find options across stores. A quick check on the retailer’s page helps make sure the book and final price are right for you.
+              You don’t need to track one shop at a time. Set a target price for a book and let BookHuntBD watch enabled retailers for you.
             </p>
           </div>
 
-          <div className="mt-7 grid gap-3 sm:grid-cols-3 sm:gap-4">
-            {purchaseChecks.map(({ icon: Icon, title, description }) => (
-              <article key={title} className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)] p-5 shadow-[0_14px_36px_-30px_rgba(34,56,42,0.45)]">
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--color-primary-soft)] text-[var(--color-primary)]">
-                  <Icon className="h-5 w-5" aria-hidden="true" />
-                </span>
+          <div className="mt-7 grid gap-3 sm:grid-cols-2 lg:grid-cols-4 sm:gap-4">
+            {alertWorkflowSteps.map(({ step, icon: Icon, title, description }) => (
+              <article key={step} className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)] p-5 shadow-[0_14px_36px_-30px_rgba(34,56,42,0.45)]">
+                <div className="flex items-center justify-between">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--color-primary-soft)] text-[var(--color-primary)]">
+                    <Icon className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <span className="font-mono text-xs font-semibold text-[var(--color-text-muted)]">0{step}</span>
+                </div>
                 <h3 className="mt-4 text-sm font-semibold text-[var(--color-text-primary)]">{title}</h3>
                 <p className="mt-2 text-sm leading-6 text-[var(--color-text-secondary)]">{description}</p>
               </article>

@@ -40,7 +40,7 @@ export function AlertCard({ alert }: AlertCardProps) {
             ? "Email paused"
           : null;
   const hasCheckIssue = ["FAILED", "NO_MATCH", "UNAVAILABLE"].includes(alert.checkStatus ?? "");
-  const directStoreUrl = safeExternalUrl(alert.link);
+  const directStoreUrl = alert.link ? safeExternalUrl(alert.link) : null;
   const storeUrl = apiMetadata?.capabilities.clickOuts && alert.listingId && directStoreUrl
     ? getClickOutUrl(alert.listingId, directStoreUrl)
     : directStoreUrl;
@@ -73,7 +73,13 @@ export function AlertCard({ alert }: AlertCardProps) {
         <div className="min-w-0 space-y-2">
           <h2 lang={getContentLanguage(alert.title)} className="line-clamp-2 break-words text-base font-semibold leading-snug tracking-[-0.02em] text-[var(--color-text-primary)] sm:text-lg">{alert.title}</h2>
           <div className="flex flex-wrap items-center gap-2">
-            <SiteLogo site={alert.site} />
+            {alert.site ? (
+              <SiteLogo site={alert.site} />
+            ) : (
+              <span className="inline-flex items-center rounded-full border border-[var(--color-border)] bg-[var(--color-bg-muted)] px-2.5 py-1 text-[0.68rem] font-semibold text-[var(--color-text-secondary)]">
+                All enabled bookshops
+              </span>
+            )}
             <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[0.68rem] font-semibold" style={{ color: statusColor, backgroundColor: `${statusColor}14` }}>
               <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: statusColor }} />
               {status}
@@ -134,7 +140,7 @@ export function AlertCard({ alert }: AlertCardProps) {
           </div>
           <p className="mt-1.5 text-[0.68rem] text-[var(--color-text-secondary)]">
             {isActive
-              ? "We’ll email you when this listing reaches your target."
+              ? "We’ll email you when any enabled bookshop lists this book at or below your target."
               : wasTriggered
                 ? "This alert stopped after reaching your target."
                 : "Resume this alert to receive a price notification."}

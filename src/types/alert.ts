@@ -11,10 +11,12 @@ export type AlertSite =
 
 export interface PriceAlert {
   id: string;
+  bookId?: string | null;
   listingId?: string | null;
   title: string;
-  link: string;
-  site: AlertSite;
+  author?: string | null;
+  link?: string | null;
+  site?: AlertSite | null;
   targetPrice: number;
   notifiedAt?: string | null;
   isActive: boolean;
@@ -28,10 +30,12 @@ export interface PriceAlert {
 }
 
 export interface AlertPayload {
+  bookId?: string;
   listingId?: string;
   title: string;
-  link: string;
-  site: AlertSite;
+  author?: string;
+  link?: string;
+  site?: AlertSite;
   targetPrice: number;
 }
 

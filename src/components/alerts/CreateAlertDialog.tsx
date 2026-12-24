@@ -45,6 +45,7 @@ export function CreateAlertDialog({ book, open, onOpenChange }: CreateAlertDialo
       await createAlert({
         listingId: book.id,
         title: book.title,
+        author: book.author,
         link: book.link,
         site: book.site as AlertSite,
         targetPrice: data.targetPrice,
@@ -64,7 +65,9 @@ export function CreateAlertDialog({ book, open, onOpenChange }: CreateAlertDialo
             <Bell className="w-5 h-5" aria-hidden="true" style={{ color: "var(--color-primary)" }} />
             Track a better price
           </DialogTitle>
-          <DialogDescription>Set a target for this listing and we’ll email you when it reaches that price.</DialogDescription>
+          <DialogDescription>
+            Set a target price for this book. We’ll check all enabled bookshops and email you if any of them list it at or below your target. Alerts are automatically removed after 2 years.
+          </DialogDescription>
         </DialogHeader>
 
         <div className="py-4">

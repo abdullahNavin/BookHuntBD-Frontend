@@ -6,22 +6,27 @@ import { useFilters } from "@/hooks/useFilters";
 interface PaginationProps {
   currentPage: number;
   totalPages: number;
+  onPageChange?: (page: number) => void;
 }
 
-export function Pagination({ currentPage, totalPages }: PaginationProps) {
+export function Pagination({ currentPage, totalPages, onPageChange }: PaginationProps) {
   const { setFilter } = useFilters();
 
   if (totalPages <= 1) return null;
 
   const handlePrev = () => {
     if (currentPage > 1) {
-      setFilter("page", (currentPage - 1).toString());
+      const next = currentPage - 1;
+      setFilter("page", next.toString());
+      onPageChange?.(next);
     }
   };
 
   const handleNext = () => {
     if (currentPage < totalPages) {
-      setFilter("page", (currentPage + 1).toString());
+      const next = currentPage + 1;
+      setFilter("page", next.toString());
+      onPageChange?.(next);
     }
   };
 

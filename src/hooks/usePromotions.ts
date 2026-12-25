@@ -41,7 +41,8 @@ export function usePromotions() {
   return useQuery<PublicPromotionsResponse>({
     queryKey: ["public-promotions"],
     queryFn: () => api.get<PublicPromotionsResponse>("/api/meta/promotions").then((r) => r.data),
-    staleTime: 60 * 1000,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
     retry: false,
   });
 }

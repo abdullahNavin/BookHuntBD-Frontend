@@ -9,3 +9,12 @@ export function safeExternalUrl(value: string | null | undefined): string | unde
     return undefined;
   }
 }
+
+export function safeMediaOrLinkUrl(value: string | null | undefined): string | undefined {
+  const trimmed = value?.trim();
+  if (!trimmed) return undefined;
+  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) {
+    return trimmed;
+  }
+  return safeExternalUrl(trimmed);
+}

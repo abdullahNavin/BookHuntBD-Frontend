@@ -2,16 +2,16 @@
 
 import { ExternalLink, Megaphone } from "lucide-react";
 import { usePromotions } from "@/hooks/usePromotions";
-import { safeExternalUrl } from "@/lib/safe-link";
+import { safeMediaOrLinkUrl } from "@/lib/safe-link";
 
 export function PromoPlacement() {
   const { data } = usePromotions();
   const promo = data?.homePromoPlacement;
   if (!promo || !promo.enabled || !promo.title || !promo.destinationUrl) return null;
 
-  const href = safeExternalUrl(promo.destinationUrl);
+  const href = safeMediaOrLinkUrl(promo.destinationUrl);
   if (!href) return null;
-  const imageSrc = promo.imageUrl ? safeExternalUrl(promo.imageUrl) : null;
+  const imageSrc = promo.imageUrl ? safeMediaOrLinkUrl(promo.imageUrl) : undefined;
 
   return (
     <section className="mx-auto mt-10 max-w-5xl sm:mt-14" aria-label="Promoted offer">

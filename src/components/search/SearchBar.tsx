@@ -12,12 +12,14 @@ interface SearchBarProps {
   defaultValue?: string;
   autoFocus?: boolean;
   isFetching?: boolean;
+  compact?: boolean;
 }
 
 export function SearchBar({
   defaultValue = "",
   autoFocus = false,
   isFetching = false,
+  compact = false,
 }: SearchBarProps) {
   const [value, setValue] = useState(defaultValue);
   const [debouncedValue, setDebouncedValue] = useState("");
@@ -102,17 +104,22 @@ export function SearchBar({
   };
 
   return (
-    <form onSubmit={handleSubmit} role="search" className="w-full">
-      <div className="relative flex gap-2">
-        <div className="relative flex-1 flex items-center">
-          {/* Leading icon */}
-          <div className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2">
+    <form onSubmit={handleSubmit} role="search" className="relative w-full">
+      {compact ? (
+        <div
+          className="flex items-center gap-1.5 rounded-xl border px-3 py-1 transition-shadow focus-within:ring-2 focus-within:ring-[var(--color-primary)]"
+          style={{
+            backgroundColor: "var(--color-bg-muted)",
+            borderColor: "var(--color-border)",
+          }}
+        >
+          <span className="pointer-events-none shrink-0">
             {isFetching ? (
-              <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" style={{ color: "var(--color-primary)" }} />
+              <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" style={{ color: "var(--color-primary)" }} />
             ) : (
-              <Search aria-hidden="true" className="w-4 h-4" style={{ color: "var(--color-text-muted)" }} />
+              <Search aria-hidden="true" className="h-4 w-4" style={{ color: "var(--color-text-muted)" }} />
             )}
-          </div>
+          </span>
 
           <input
             ref={inputRef}
@@ -126,7 +133,7 @@ export function SearchBar({
               setActiveSuggestion(-1);
               setIsSuggestionOpen(true);
             }}
-            placeholder="Search books…"
+            placeholder="Search books by title, author, or publisher…"
             autoComplete="off"
             role="combobox"
             aria-autocomplete="list"
@@ -146,24 +153,12 @@ export function SearchBar({
                 setActiveSuggestion(-1);
               }
             }}
-            className={`w-full appearance-none rounded-xl py-3 pl-10 ${value ? "pr-12" : "pr-3"} text-sm transition-all sm:pr-12`}
-            style={{
-              backgroundColor: "var(--color-bg-muted)",
-              border: "1px solid var(--color-border)",
-              color: "var(--color-text-primary)",
-              outline: "none",
-            }}
-            onFocus={(e) => {
-              e.currentTarget.style.boxShadow = `0 0 0 2px var(--color-primary)`;
-              setIsSuggestionOpen(true);
-            }}
-            onBlur={(e) => {
-              e.currentTarget.style.boxShadow = "none";
-              setIsSuggestionOpen(false);
-            }}
+            onFocus={() => setIsSuggestionOpen(true)}
+            onBlur={() => setIsSuggestionOpen(false)}
+            className="search-input-bare min-h-9 min-w-0 flex-1 appearance-none bg-transparent px-1.5 text-sm"
+            style={{ color: "var(--color-text-primary)" }}
           />
 
-          {/* Clear button */}
           {value && (
             <button
               type="button"
@@ -173,44 +168,132 @@ export function SearchBar({
                 inputRef.current?.focus();
                 if (pathname === "/search") router.replace("/search");
               }}
-              className="absolute right-1 top-1/2 flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg transition-opacity hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1"
+              className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg transition-opacity hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1"
               style={{ color: "var(--color-text-muted)" }}
             >
-              <X className="w-4 h-4" aria-hidden="true" />
+              <X className="h-4 w-4" aria-hidden="true" />
             </button>
           )}
+
+          <button
+            type="submit"
+            disabled={!value.trim()}
+            className="min-h-9 shrink-0 cursor-pointer rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            style={{ backgroundColor: "var(--color-primary)", color: "var(--color-on-primary)" }}
+          >
+            Search
+          </button>
         </div>
-        
-        {/* Search Button */}
-        <button
-          type="submit"
-          disabled={!value.trim()}
-          className="min-h-11 cursor-pointer px-3 py-3 rounded-xl text-sm font-medium transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 sm:px-6"
-          style={{ backgroundColor: "var(--color-primary)", color: "var(--color-on-primary)" }}
-        >
-          Search
-        </button>
-        {isSuggestionOpen && value.trim().length >= 2 && suggestions.length > 0 && (
-          <ul id={listboxId} role="listbox" aria-label="Book suggestions" className="absolute left-0 right-0 top-[calc(100%+0.5rem)] z-40 max-h-72 overflow-y-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-card)] p-1.5 shadow-xl">
-            {suggestions.map((suggestion, index) => (
-              <li
-                key={`${suggestion.title}-${suggestion.author ?? ""}`}
-                id={`${listboxId}-${index}`}
-                role="option"
-                aria-selected={index === activeSuggestion}
-                onPointerDown={(event) => {
+      ) : (
+        <div className="relative flex gap-2">
+          <div className="relative flex-1 flex items-center">
+            {/* Leading icon */}
+            <div className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2">
+              {isFetching ? (
+                <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" style={{ color: "var(--color-primary)" }} />
+              ) : (
+                <Search aria-hidden="true" className="w-4 h-4" style={{ color: "var(--color-text-muted)" }} />
+              )}
+            </div>
+
+            <input
+              ref={inputRef}
+              type="search"
+              id="search-input"
+              name="query"
+              aria-label="Search books by title, author, or publisher"
+              value={value}
+              onChange={(e) => {
+                setValue(e.target.value);
+                setActiveSuggestion(-1);
+                setIsSuggestionOpen(true);
+              }}
+              placeholder="Search books…"
+              autoComplete="off"
+              role="combobox"
+              aria-autocomplete="list"
+              aria-expanded={isSuggestionOpen && suggestions.length > 0}
+              aria-controls={listboxId}
+              aria-activedescendant={activeSuggestion >= 0 ? `${listboxId}-${activeSuggestion}` : undefined}
+              onKeyDown={(event) => {
+                if (event.key === "ArrowDown" && suggestions.length > 0) {
                   event.preventDefault();
-                  chooseSuggestion(suggestion.title);
+                  setIsSuggestionOpen(true);
+                  setActiveSuggestion((current) => (current + 1) % suggestions.length);
+                } else if (event.key === "ArrowUp" && suggestions.length > 0) {
+                  event.preventDefault();
+                  setActiveSuggestion((current) => current <= 0 ? suggestions.length - 1 : current - 1);
+                } else if (event.key === "Escape") {
+                  setIsSuggestionOpen(false);
+                  setActiveSuggestion(-1);
+                }
+              }}
+              className={`w-full appearance-none rounded-xl py-3 pl-10 ${value ? "pr-12" : "pr-3"} text-sm transition-all sm:pr-12`}
+              style={{
+                backgroundColor: "var(--color-bg-muted)",
+                border: "1px solid var(--color-border)",
+                color: "var(--color-text-primary)",
+                outline: "none",
+              }}
+              onFocus={(e) => {
+                e.currentTarget.style.boxShadow = `0 0 0 2px var(--color-primary)`;
+                setIsSuggestionOpen(true);
+              }}
+              onBlur={(e) => {
+                e.currentTarget.style.boxShadow = "none";
+                setIsSuggestionOpen(false);
+              }}
+            />
+
+            {/* Clear button */}
+            {value && (
+              <button
+                type="button"
+                aria-label={pathname === "/search" ? "Clear search and results" : "Clear search"}
+                onClick={() => {
+                  setValue("");
+                  inputRef.current?.focus();
+                  if (pathname === "/search") router.replace("/search");
                 }}
-                className={`cursor-pointer rounded-lg px-3 py-2.5 text-sm ${index === activeSuggestion ? "bg-[var(--color-bg-muted)]" : "hover:bg-[var(--color-bg-muted)]"}`}
+                className="absolute right-1 top-1/2 flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg transition-opacity hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1"
+                style={{ color: "var(--color-text-muted)" }}
               >
-                <span lang={getContentLanguage(suggestion.title)} className="block font-medium text-[var(--color-text-primary)]">{suggestion.title}</span>
-                {suggestion.author && <span lang={getContentLanguage(suggestion.author)} className="mt-0.5 block text-xs text-[var(--color-text-secondary)]">{suggestion.author}</span>}
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+
+          {/* Search Button */}
+          <button
+            type="submit"
+            disabled={!value.trim()}
+            className="min-h-11 cursor-pointer px-3 py-3 rounded-xl text-sm font-medium transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 sm:px-6"
+            style={{ backgroundColor: "var(--color-primary)", color: "var(--color-on-primary)" }}
+          >
+            Search
+          </button>
+        </div>
+      )}
+      {isSuggestionOpen && value.trim().length >= 2 && suggestions.length > 0 && (
+        <ul id={listboxId} role="listbox" aria-label="Book suggestions" className="absolute left-0 right-0 top-[calc(100%+0.5rem)] z-40 max-h-72 overflow-y-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-card)] p-1.5 shadow-xl">
+          {suggestions.map((suggestion, index) => (
+            <li
+              key={`${suggestion.title}-${suggestion.author ?? ""}`}
+              id={`${listboxId}-${index}`}
+              role="option"
+              aria-selected={index === activeSuggestion}
+              onPointerDown={(event) => {
+                event.preventDefault();
+                chooseSuggestion(suggestion.title);
+              }}
+              className={`cursor-pointer rounded-lg px-3 py-2.5 text-sm ${index === activeSuggestion ? "bg-[var(--color-bg-muted)]" : "hover:bg-[var(--color-bg-muted)]"}`}
+            >
+              <span lang={getContentLanguage(suggestion.title)} className="block font-medium text-[var(--color-text-primary)]">{suggestion.title}</span>
+              {suggestion.author && <span lang={getContentLanguage(suggestion.author)} className="mt-0.5 block text-xs text-[var(--color-text-secondary)]">{suggestion.author}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
     </form>
   );
 }

@@ -4,13 +4,6 @@ import { X } from "lucide-react";
 import { useFilters } from "@/hooks/useFilters";
 import { getSiteLabel } from "@/components/shared/SiteLogo";
 
-const SORT_OPTIONS = [
-  { value: "price_asc", label: "Price: Low → High" },
-  { value: "price_desc", label: "Price: High → Low" },
-  { value: "discount_desc", label: "Discount %" },
-  { value: "site_asc", label: "Bookshop A → Z" },
-];
-
 const STOCK_LABELS: Record<string, string> = {
   in_stock: "In stock",
   out_of_stock: "Out of stock",
@@ -69,7 +62,7 @@ export function SearchToolbar({ total, isUpdating = false }: SearchToolbarProps)
 
   return (
     <div className="space-y-2.5">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-card)] px-4 py-2.5 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-sm">
         <div className="flex flex-wrap items-center gap-2">
           <p className="text-[var(--color-text-secondary)]">
             <strong className="text-[var(--color-text-primary)]">{total}</strong> {total === 1 ? "listing" : "listings"} found
@@ -80,22 +73,6 @@ export function SearchToolbar({ total, isUpdating = false }: SearchToolbarProps)
             </span>
           )}
         </div>
-
-        <label className="flex items-center gap-2 text-xs font-medium text-[var(--color-text-secondary)]">
-          <span>Sort by</span>
-          <select
-            aria-label="Sort results by"
-            value={filters.sort}
-            onChange={(e) => setFilter("sort", e.target.value)}
-            className="min-h-10 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-muted)] px-2.5 text-xs font-semibold text-[var(--color-text-primary)]"
-          >
-            {SORT_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-        </label>
       </div>
 
       {chips.length > 0 && (

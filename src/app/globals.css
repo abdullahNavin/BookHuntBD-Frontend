@@ -111,6 +111,14 @@ input[type="search"]::-webkit-search-results-decoration {
   outline-offset: 3px;
 }
 
+.search-input-bare,
+.search-input-bare:focus,
+.search-input-bare:focus-visible {
+  border: 0 !important;
+  outline: none !important;
+  box-shadow: none !important;
+}
+
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;

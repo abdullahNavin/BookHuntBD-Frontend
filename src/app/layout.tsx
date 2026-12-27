@@ -6,6 +6,7 @@ import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { MaintenanceNotice } from "@/components/layout/MaintenanceNotice";
 import { EntryModal } from "@/components/layout/EntryModal";
+import { MicrosoftClarity } from "@/components/shared/MicrosoftClarity";
 
 export const metadata: Metadata = {
   title: {
@@ -15,6 +16,11 @@ export const metadata: Metadata = {
   description:
     "Find books and compare listings from participating Bangladeshi bookshops. Save favourites and get an email when a tracked price reaches your target.",
   keywords: ["books", "Bangladesh", "book prices", "bookshops", "price alerts"],
+  icons: {
+    icon: "/favicon.png",
+    shortcut: "/favicon.png",
+    apple: "/favicon.png",
+  },
 };
 
 export default function RootLayout({
@@ -41,6 +47,7 @@ export default function RootLayout({
           </Suspense>
           <main id="main-content" tabIndex={-1} className="flex-1 scroll-mt-20 outline-none">{children}</main>
           <EntryModal />
+          <MicrosoftClarity />
           <Suspense fallback={<div className="h-20 border-t border-[var(--color-border)] bg-[var(--color-bg-card)]" aria-hidden="true" />}>
             <Footer />
           </Suspense>
